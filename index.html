@@ -3,178 +3,191 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#3b1b39">
+<!-- The browser itself enforces this: the page can only talk to Torn's API (plus Google for the fonts). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.torn.com; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>Battle Stats At A Glance</title>
-<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%230c0811' d='M1 6h3v10H1zM5 2h3v14H5zM9 8h3v8H9zM13 4h2v12h-2z'/%3E%3Cpath fill='%23ffc93c' d='M6 4h1v1H6zM6 7h1v1H6zM2 8h1v1H2zM10 10h1v1h-1z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
 <style>
-  :root {
-    --bg: #0d1014;
-    --panel: #151a21;
-    --panel-2: #1b222b;
-    --line: #2a333f;
-    --text: #d7dde5;
-    --muted: #8a96a6;
-    --accent: #4fb37a;
-    --error: #e0736b;
-    --str: #e08a5b;
-    --spd: #5ba8e0;
-    --def: #7fbf6a;
-    --dex: #c38ae0;
-  }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--bg); color: var(--text); }
-  body {
-    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    min-height: 100vh; display: flex; flex-direction: column;
-  }
-  main { width: 100%; max-width: 760px; margin: 0 auto; padding: 24px 16px 40px; flex: 1; }
-  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: .2px; }
-  .sub { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
+/* Same look as Jobs at A Glance: city at night, dark only, nothing white. Lit windows = your stats. */
+:root{color-scheme:dark;--bg:#130e18;--panel:#251b2f;--field:#1e1627;--line:#362940;--sky:#3b1b39;--city:#0c0811;--unlit:#3b2d47;
+--lit:#ffc93c;--dark:#1b1022;--ink:#e6d8cc;--soft:#ab9aae;--skyink:#ecd6c5;--good:#7fd6a0;--okrow:#15271e;--bad:#ff8e86;--soon:#2c3d70;
+--str:#ff9f6e;--spd:#7fb8ff;--def:#7fd6a0;--dex:#d3a4ff;
+--accent:var(--lit);--muted:var(--soft);--text:var(--ink);--panel-2:var(--field)}
+html{background:var(--bg);scrollbar-color:var(--unlit) var(--bg);scroll-padding-top:16px}
+input:-webkit-autofill{-webkit-text-fill-color:var(--ink);box-shadow:inset 0 0 0 99px var(--field)!important}
+::placeholder{color:var(--soft);opacity:1}::selection{background:var(--lit);color:var(--dark)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,"Segoe UI",system-ui,sans-serif;overflow-x:clip;min-height:100vh;display:flex;flex-direction:column}
+main{flex:1}
+h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",sans-serif;line-height:1.08;margin:0;font-weight:700}
+h1{font-size:clamp(34px,5.4vw,52px);max-width:19ch;text-wrap:balance}h2{font-size:32px}h3{font-size:25px}
+p{margin:0;max-width:68ch}a{color:inherit;text-underline-offset:3px}
+.wrap{max-width:1240px;margin:auto;padding-inline:max(16px,2.5vw)}
+button,input,select{font:inherit;color:inherit}
+button,.btn{min-height:44px;padding:8px 18px;border:0;border-radius:4px;background:var(--lit);color:var(--dark);font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button.quiet,.btn.quiet{background:transparent;color:inherit;box-shadow:inset 0 0 0 1.5px currentColor}
+button:disabled{opacity:.5;cursor:default}
+input:not([type=checkbox]),select{width:100%;min-height:44px;padding:8px 12px;border:1.5px solid var(--line);border-radius:4px;background:var(--field)}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--lit);flex:none;margin:0}
+:focus-visible{outline:3px solid var(--lit);outline-offset:2px}
+label{font-weight:500}
+.soft{color:var(--soft)}.good{color:var(--good)}.bad{color:var(--bad)}[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
-  .panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
+/* Header + nav */
+header{background:var(--sky);color:var(--skyink)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 28px;padding-block:12px}
+.name{font:700 24px "Barlow Condensed","Arial Narrow",sans-serif;margin-right:auto}
+nav{display:flex;flex-wrap:wrap;gap:2px}
+nav a{min-height:44px;padding:0 13px;display:flex;align-items:center;font-weight:600;text-decoration:none;border-radius:4px}
+nav a[aria-current]{background:var(--city);color:var(--lit)}
+@media(max-width:640px){nav a{padding:0 8px;font-size:15px}}
+#msg{background:var(--bad);color:var(--dark);font-weight:500}#msg div{padding-block:10px}
 
-  .keyrow { display: flex; gap: 8px; flex-wrap: wrap; }
-  .keyrow input {
-    flex: 1 1 220px; min-width: 0; background: var(--panel-2); color: var(--text);
-    border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font: inherit; letter-spacing: .05em;
-  }
-  .keyrow input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-  button {
-    background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
-    padding: 10px 14px; font: inherit; font-weight: 600; cursor: pointer;
-  }
-  button:hover { border-color: var(--muted); }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #0b1a11; }
-  button:disabled { opacity: .5; cursor: default; }
-  .hint { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
-  .hint a { color: var(--accent); }
-  .saved { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-  .saved span { color: var(--muted); }
+/* Hero with the skyline: one building per stat, its height is the stat, lit windows show its share */
+.hero{background:var(--sky);color:var(--skyink);padding-top:clamp(20px,4vw,44px)}
+.top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px 48px;align-items:end}
+.top p{margin-top:12px;font-size:17px}
+.big{font:700 clamp(34px,5vw,54px)/1 "Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums}
+.acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+#city{display:flex;align-items:flex-end;gap:6px;height:230px;margin-top:26px;padding:12px 8px 0;border-bottom:10px solid var(--city)}
+.b{flex:1 1 0;min-height:44px;padding:10px 8px 8px;background:var(--city);display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--ink);transition:height .5s}
+.b:nth-child(2){border-radius:18px 18px 0 0}.b:nth-child(3){border-top:7px solid var(--unlit)}.b:nth-child(4){border-radius:0 18px 0 0}
+.w{display:grid;grid-template-columns:repeat(4,12px);gap:5px}.w i{width:12px;height:12px;background:var(--unlit)}.w i.on{background:var(--lit)}
+.b .lbl{font:600 15px/1.1 "Barlow Condensed","Arial Narrow",sans-serif;text-align:center;margin-top:auto;color:var(--skyink)}
+.b .lbl b{display:block;color:var(--lit);font-size:17px}
+@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}#city{height:190px}.w{grid-template-columns:repeat(2,10px)}.w i{width:10px;height:10px}}
 
-  .status { font-size: 13px; color: var(--muted); min-height: 1.4em; margin: -4px 0 12px; }
-  .status.error { color: var(--error); }
+/* Pages and panels */
+.page{padding-block:28px 64px}
+.page h2{margin-bottom:6px}
+.page > p{margin-bottom:18px}
+.panel{background:var(--panel);border-radius:4px;padding:16px;margin-bottom:16px}
+.panel h3{font-size:22px;margin-bottom:12px}
+.status{color:var(--soft);font-size:15px}
+.status.error{color:var(--bad)}
+.empty{color:var(--soft);padding:12px 0}
 
-  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-  .stat { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 14px; position: relative; overflow: hidden; }
-  .stat::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c); }
-  .stat .name { color: var(--muted); font-size: 13px; }
-  .stat .value { font-size: 24px; font-weight: 700; margin: 2px 0 8px; font-variant-numeric: tabular-nums; word-break: break-all; }
-  .bar { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; }
-  .bar i { display: block; height: 100%; width: 0; background: var(--c); transition: width .4s; }
-  .stat .pct { color: var(--muted); font-size: 12px; margin-top: 6px; font-variant-numeric: tabular-nums; }
-  .total { display: flex; justify-content: space-between; align-items: baseline; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
-  .total .value { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .empty { color: var(--muted); text-align: center; padding: 18px 0; }
+/* Stat cards */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media(max-width:820px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat{background:var(--field);border-radius:4px;padding:14px;box-shadow:inset 0 4px var(--c)}
+.stat .name{color:var(--soft);font-size:14px;font-weight:500;margin:0}
+.stat .value{font:700 clamp(22px,2.6vw,30px)/1.1 "Barlow Condensed","Arial Narrow",sans-serif;margin:4px 0 10px;font-variant-numeric:tabular-nums;word-break:break-all}
+.meter{height:8px;background:var(--bg);border-radius:2px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--c);transition:width .4s}
+.stat .pct{color:var(--soft);font-size:13px;margin-top:6px;font-variant-numeric:tabular-nums}
+.total{display:flex;justify-content:space-between;align-items:baseline;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.total .value{font:700 26px "Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums}
 
-  .gym-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
-  .gym-name { font-size: 22px; font-weight: 700; color: var(--accent); }
-  .gym-meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
-  .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
-    background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
-  .dots { margin-top: 14px; display: grid; gap: 10px; }
-  .dot-row { display: grid; grid-template-columns: 92px 1fr 46px; align-items: center; gap: 10px; }
-  .dot-row .label { color: var(--muted); font-size: 14px; }
-  .dot-row .num { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .dot-row.best .label { color: var(--text); font-weight: 600; }
-  .dot-row.none .num, .dot-row.none .label { color: #5b6573; }
-  .best-tag { color: var(--accent); font-size: 11px; font-weight: 700; margin-left: 4px; }
-  .gym-note { color: var(--muted); font-size: 13px; margin: 14px 0 0; }
+/* Current gym */
+.gym-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.gym-name{font:700 30px/1.05 "Barlow Condensed","Arial Narrow",sans-serif;color:var(--lit)}
+.gym-meta{color:var(--soft);font-size:14px;margin-top:4px}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--field);color:var(--soft);white-space:nowrap}
+.dots{margin-top:14px;display:grid;gap:10px}
+.dot-row{display:grid;grid-template-columns:100px 1fr 46px;align-items:center;gap:10px}
+.dot-row .label{color:var(--soft);font-size:15px}
+.dot-row .num{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.dot-row.best .label{color:var(--ink);font-weight:600}
+.dot-row.none .num,.dot-row.none .label{color:var(--unlit)}
+.best-tag{color:var(--lit);font-size:11px;font-weight:700;margin-left:6px;letter-spacing:.04em}
+.gym-note{color:var(--soft);font-size:14px;margin:14px 0 0}
 
-  .inputs { display: flex; gap: 12px; flex-wrap: wrap; }
-  .inputs label { flex: 1 1 150px; color: var(--muted); font-size: 13px; }
-  .inputs input { display: block; width: 100%; margin-top: 4px; background: var(--panel-2); color: var(--text);
-    border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; font: inherit; font-variant-numeric: tabular-nums; }
-  .inputs input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .perks { color: var(--muted); font-size: 13px; margin: 10px 0 14px; }
-  .gain-list { display: grid; gap: 10px; }
-  .gain { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px;
-    position: relative; overflow: hidden; }
-  .gain::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c); }
-  .gain .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-  .gain .stat-name { font-weight: 700; }
-  .gain .here { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .gain .sub2 { color: var(--muted); font-size: 13px; margin-top: 4px; }
-  .gain .better { color: var(--accent); font-weight: 700; }
-  details.drop { margin-top: 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; }
-  details.drop > summary { list-style: none; cursor: pointer; padding: 11px 14px; display: flex; justify-content: space-between;
-    align-items: center; gap: 8px; font-weight: 600; }
-  details.drop > summary::-webkit-details-marker { display: none; }
-  details.drop > summary::after { content: "▾"; color: var(--muted); transition: transform .2s; }
-  details.drop[open] > summary::after { transform: rotate(180deg); }
-  details.drop > summary .count { color: var(--muted); font-weight: 400; font-size: 13px; margin-left: auto; }
-  details.drop .inner { padding: 0 14px 10px; }
-  details.drop details.drop { background: var(--panel); }
-  .g-row { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
-  .g-row:first-child { border-top: 0; }
-  .g-row input { width: 18px; height: 18px; accent-color: var(--accent); }
-  .g-row .nm { font-weight: 600; }
-  .g-row .rq { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-  .specials { margin-top: 18px; }
-  .specials h3 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 0 0 8px; text-transform: uppercase; letter-spacing: .08em; }
-  .sp-row { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
-  .sp-row:first-of-type { border-top: 0; }
-  .sp-row input { width: 18px; height: 18px; accent-color: var(--accent); }
-  .sp-row .nm { font-weight: 600; }
-  .sp-row .rq { color: var(--muted); font-size: 12px; }
-  .chip { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; border: 1px solid var(--line); color: var(--muted); }
-  .chip.ok { color: #0b1a11; background: var(--accent); border-color: var(--accent); }
-  .chip.met { color: #e7c86a; border-color: #6b5a24; }
-  .chip.bad { color: var(--error); border-color: #6b2f2b; }
-  .chip.next { color: var(--accent); border-color: var(--accent); }
-  .need { color: var(--accent); font-size: 13px; font-weight: 700; }
+/* Gains */
+.inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:520px}
+.inputs label{color:var(--soft);font-size:14px}
+.inputs input{margin-top:4px;font-variant-numeric:tabular-nums}
+.perks{color:var(--soft);font-size:14px;margin:12px 0 14px}
+.gain-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:820px){.gain-list{grid-template-columns:minmax(0,1fr)}}
+.gain{background:var(--field);border-radius:4px;padding:12px 14px;box-shadow:inset 4px 0 var(--c)}
+.gain .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.gain .stat-name{font-weight:600}
+.gain .here{font:700 24px "Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums}
+.gain .sub2{color:var(--soft);font-size:14px;margin-top:4px}
+.gain .better{color:var(--good);font-weight:700}
 
-  footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; text-align: center; padding: 16px; }
-  footer a { color: var(--accent); text-decoration: none; }
-  footer a:hover { text-decoration: underline; }
-  @media (max-width: 420px) { .stat .value { font-size: 20px; } }
+/* All gyms dropdowns */
+.specials{margin-top:18px}
+details.drop{margin-top:10px;background:var(--field);border-radius:4px}
+details.drop>summary{list-style:none;cursor:pointer;min-height:44px;padding:10px 14px;display:flex;align-items:center;gap:8px;font:700 20px "Barlow Condensed","Arial Narrow",sans-serif}
+details.drop>summary::-webkit-details-marker{display:none}
+details.drop>summary::after{content:"▾";color:var(--soft);transition:transform .2s}
+details.drop[open]>summary::after{transform:rotate(180deg)}
+details.drop>summary .count{color:var(--soft);font:400 14px Barlow,"Segoe UI",sans-serif;margin-left:auto}
+details.drop .inner{padding:0 14px 10px}
+details.drop details.drop{background:var(--panel)}
+details.drop details.drop>summary{font-size:18px}
+.g-row{display:grid;grid-template-columns:24px 1fr auto;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.g-row:first-child{border-top:0}
+.g-row .nm{font-weight:600}
+.g-row .rq{color:var(--soft);font-size:13px;font-variant-numeric:tabular-nums}
+.chip{font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap;background:var(--bg);color:var(--soft)}
+.chip.ok{color:var(--dark);background:var(--lit)}
+.chip.met{color:var(--good);background:var(--okrow)}
+.chip.bad{color:var(--bad);background:#2a1418}
+.chip.next{color:var(--lit);box-shadow:inset 0 0 0 1.5px var(--lit);background:transparent}
+
+/* Setup */
+.keyrow{display:flex;gap:10px;flex-wrap:wrap;max-width:620px}
+.keyrow input{flex:1 1 240px;letter-spacing:.06em}
+.hint{color:var(--soft);font-size:15px;margin-top:12px}
+.hint a{color:var(--lit);font-weight:600}
+.saved{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.saved span{font-weight:600}
+
+footer{background:var(--sky);color:var(--skyink);text-align:center;padding:8px 16px}
+footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:var(--lit)}
 </style>
 </head>
 <body>
+<header><div class="wrap bar"><span class="name">Battle Stats At A Glance</span>
+<nav aria-label="Pages"><a href="#stats">Stats</a><a href="#gyms">Gyms</a><a href="#setup">Setup</a></nav></div></header>
+<div id="msg" role="alert" hidden><div class="wrap"></div></div>
+
 <main>
-  <h1>Battle Stats At A Glance</h1>
-  <p class="sub">Your Torn City battle stats, straight from the Torn API.</p>
-
-  <section class="panel" id="keyPanel">
-    <h2>Your API key</h2>
-    <div id="keyEntry">
-      <div class="keyrow">
-        <input id="keyInput" type="password" inputmode="text" autocomplete="off" spellcheck="false"
-               placeholder="Paste your Torn API key" maxlength="16" aria-label="Torn API key">
-        <button class="primary" id="saveKey">Save &amp; load</button>
-      </div>
-      <p class="hint">
-        Need a key? <a href="https://www.torn.com/preferences.php#tab=api?step=addNewKey&amp;title=Battle%20Stats%20At%20A%20Glance&amp;type=3"
-        target="_blank" rel="noopener">Create one on Torn</a> with <b>Limited Access</b>.
-        Your key is saved only in this browser and is only ever sent to api.torn.com, to read your battle stats, gym, happy, energy and gym-gain perks.
-      </p>
-    </div>
-    <div id="keySaved" class="saved" hidden>
-      <span id="keyLabel">Key saved</span>
-      <div style="display:flex;gap:8px">
-        <button class="primary" id="refresh">↻ Refresh</button>
-        <button id="removeKey">Remove key</button>
+<!-- ============ Stats page ============ -->
+<section id="p-stats">
+  <div class="hero"><div class="wrap top">
+    <div><h1>Your battle stats at a glance</h1>
+      <p>Each building is one of your stats. The taller it is, the higher the stat; lit windows show its share of your total.</p></div>
+    <div>
+      <div class="soft">Total battle stats</div>
+      <div class="big" id="heroTotal">–</div>
+      <div class="acts">
+        <button id="refresh">Refresh from Torn</button>
+        <a class="btn" id="connect" href="#setup" hidden>Connect to Torn</a>
+        <span class="status" id="status"></span>
       </div>
     </div>
-  </section>
+  </div><div class="wrap"><div id="city"></div></div></div>
 
-  <section class="panel">
-    <h2>Battle stats</h2>
-    <div class="status" id="status"></div>
-    <div id="statsWrap">
-      <div class="empty" id="empty">Save your API key to load your stats.</div>
-      <div id="statsBody" hidden>
+  <div class="wrap page">
+    <div class="empty" id="empty">Connect your Torn API key on the Setup page to load your stats.</div>
+    <div id="statsBody" hidden>
+      <div class="panel">
+        <h3>Battle stats</h3>
         <div class="stats" id="stats"></div>
-        <div class="total"><span class="name">Total</span><span class="value" id="total">–</span></div>
+        <div class="total"><span class="soft">Total</span><span class="value" id="total">–</span></div>
       </div>
     </div>
-  </section>
-  <section class="panel" id="gymPanel" hidden>
-    <h2>Current gym</h2>
-    <div id="gymBody"></div>
-  </section>
+    <div class="panel" id="gymPanel" hidden>
+      <h3>Current gym</h3>
+      <div id="gymBody"></div>
+    </div>
+  </div>
+</section>
 
-  <section class="panel" id="gainPanel" hidden>
-    <h2>Gain estimate &amp; best gyms</h2>
+<!-- ============ Gyms page ============ -->
+<section id="p-gyms" class="wrap page" hidden>
+  <h2>Gains &amp; best gyms</h2>
+  <p class="soft">Estimated gains for your energy and happy, the best gym you can use for each stat, and every gym.</p>
+  <div class="empty" id="gymsEmpty">Connect your Torn API key on the Setup page first.</div>
+  <div class="panel" id="gainPanel" hidden>
     <div class="inputs">
       <label>Energy to train
         <input id="inEnergy" type="number" min="0" step="5" inputmode="numeric">
@@ -190,14 +203,37 @@
         <summary>All gyms <span class="count" id="gymCount"></span></summary>
         <div class="inner" id="gymTiers"></div>
       </details>
-      <p class="gym-note">Regular gyms unlock in order, so every gym up to your current one counts as owned. The energy needed for your next gym is the Torn Wiki's estimate of the total to train in your current gym, counted from when you joined it. Tick the specialist gyms you've bought: one counts as usable when it's ticked and your stats meet its requirement.</p>
+      <p class="gym-note">Regular gyms unlock in order, so every gym up to your current one counts as owned. Tick the specialist gyms you've bought: one counts as usable when it's ticked and your stats meet its requirement.</p>
     </div>
-  </section>
+  </div>
+</section>
+
+<!-- ============ Setup page ============ -->
+<section id="p-setup" class="wrap page" hidden>
+  <h2>Connect to Torn</h2>
+  <p class="soft">The page reads your battle stats, gym, happy, energy and gym-gain perks with a custom Torn API key.</p>
+  <div class="panel">
+    <div id="keyEntry">
+      <div class="keyrow">
+        <input id="keyInput" type="password" inputmode="text" autocomplete="off" spellcheck="false"
+               placeholder="Paste your Torn API key" maxlength="16" aria-label="Torn API key">
+        <button id="saveKey">Connect</button>
+      </div>
+      <p class="hint">
+        Need a key? <a href="https://www.torn.com/preferences.php#tab=api?step=addNewKey&amp;title=Battle%20Stats%20At%20A%20Glance&amp;type=3"
+        target="_blank" rel="noopener">Create a custom key on Torn</a> with <b>Limited Access</b>.
+      </p>
+    </div>
+    <div id="keySaved" class="saved" hidden>
+      <span id="keyLabel">Key saved</span>
+      <button class="quiet" id="removeKey">Remove key</button>
+    </div>
+    <p class="hint">Your key is saved only in this browser and is only ever sent to api.torn.com, to read your battle stats, gym, happy, energy and gym-gain perks. Nothing is stored or sent anywhere else.</p>
+  </div>
+</section>
 </main>
 
-<footer>
-  Made by <a href="https://www.torn.com/profiles.php?XID=3936428" target="_blank" rel="noopener">CheFred [3936428]</a>
-</footer>
+<footer>Created By:&nbsp;<a href="https://www.torn.com/profiles.php?XID=3936428" target="_blank" rel="noopener">CheFred [3936428]</a></footer>
 
 <script>
 (function () {
@@ -238,18 +274,12 @@
     { id: 30, pre: 24, req: 'Dexterity 25% above your 2nd highest', ok: (s) => topBy(s, 'dexterity') },
   ];
   const MAX_GYM = 30; // The Sports Science Lab (31) and Fight Club (32) are left out
-  // Torn Wiki "Gym" page: estimated energy to train in each standard gym before the next one opens,
-  // and each standard gym's cost to unlock. Index = gym id.
-  const NEXT_E = [null, 200, 500, 1000, 2000, 2750, 3000, 3500, 4000, 6000, 7000, 8000, 11000, 12420, 18000,
-    18100, 24140, 31260, 36610, 46640, 56520, 67775, 84535, 106305, null];
-  const COST = [null, 10, 100, 250, 500, 1000, 2500, 5000, 10000, 50000, 100000, 250000, 500000, 1e6, 2e6,
-    3e6, 5e6, 7.5e6, 10e6, 15e6, 20e6, 30e6, 50e6, 75e6, 100e6];
-  const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
   function topBy(s, stat) {
     const others = Object.keys(AB).filter((k) => k !== stat).map((k) => s[k]);
     return s[stat] >= 1.25 * Math.max.apply(null, others);
   }
   let state = null; // last API result: stats, gym, happy, energy, perks
+  const SHORT = { strength: 'Str', speed: 'Spd', defense: 'Def', dexterity: 'Dex' };
   const $ = (id) => document.getElementById(id);
   const fmt = (n) => Math.round(n).toLocaleString('en-US');
 
@@ -263,15 +293,20 @@
 
   function setStatus(msg, isError) {
     const s = $('status');
-    s.textContent = msg || '';
-    s.classList.toggle('error', !!isError);
+    s.textContent = isError ? '' : (msg || '');
+    const bar = $('msg');
+    bar.hidden = !isError;
+    bar.firstElementChild.textContent = isError ? msg : '';
   }
 
   function showKeyState() {
     const key = store.get();
     $('keyEntry').hidden = !!key;
     $('keySaved').hidden = !key;
-    if (key) $('keyLabel').textContent = 'Key saved (…' + key.slice(-4) + ')';
+    if (key) $('keyLabel').textContent = 'Connected · key …' + key.slice(-4);
+    $('refresh').hidden = !key;
+    $('connect').hidden = !!key;
+    $('gymsEmpty').hidden = !!key && !!state;
   }
 
   function renderStats(values) {
@@ -281,12 +316,30 @@
       return '<div class="stat" style="--c:' + s.color + '">' +
         '<div class="name">' + s.name + '</div>' +
         '<div class="value">' + fmt(values[i]) + '</div>' +
-        '<div class="bar"><i style="width:' + pct.toFixed(2) + '%"></i></div>' +
+        '<div class="meter"><i style="width:' + pct.toFixed(2) + '%"></i></div>' +
         '<div class="pct">' + pct.toFixed(1) + '% of total</div></div>';
     }).join('');
     $('total').textContent = fmt(total);
+    $('heroTotal').textContent = fmt(total);
     $('empty').hidden = true;
     $('statsBody').hidden = false;
+    // Skyline: building height follows the stat (tallest = full height), lit windows = its share of 16
+    const max = Math.max.apply(null, values) || 1;
+    $('city').innerHTML = STATS.map((s, i) => {
+      const h = Math.max(22, (values[i] / max) * 100);
+      const lit = total ? Math.round((values[i] / total) * 16) : 0;
+      const win = Array.from({ length: 16 }, (_, k) => '<i' + (k < lit ? ' class="on"' : '') + '></i>').join('');
+      return '<div class="b" style="height:' + h.toFixed(1) + '%" title="' + s.name + ': ' + fmt(values[i]) + '">' +
+        (h > 45 ? '<div class="w">' + win + '</div>' : '') +
+        '<div class="lbl">' + s.name + '<b>' + fmtShort(values[i]) + '</b></div></div>';
+    }).join('');
+  }
+  // 124,310,393 → 124.3M (for the skyline labels)
+  function fmtShort(n) {
+    if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+    if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
+    if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+    return fmt(n);
   }
 
   // Reads a stat from either API shape: v1 {strength: 123.4} or v2 {battlestats: {strength: {value: 123.4}}}
@@ -341,10 +394,11 @@
     const meta = [tierOf(id) + ' gym', g.energy ? g.energy + ' energy per train' : null].filter(Boolean).join(' · ');
     const rows = STATS.map((s) => {
       const v = g[s.id] || 0;
-      const cls = v === 0 ? 'none' : (v === top ? 'best' : '');
+      const allSame = STATS.every((x) => (g[x.id] || 0) === top);
+      const cls = v === 0 ? 'none' : (v === top && !allSame ? 'best' : '');
       return '<div class="dot-row ' + cls + '" style="--c:' + s.color + '">' +
         '<div class="label">' + s.name + (cls === 'best' ? '<span class="best-tag">BEST HERE</span>' : '') + '</div>' +
-        '<div class="bar"><i style="width:' + (v * 10) + '%"></i></div>' +
+        '<div class="meter"><i style="width:' + (v * 10) + '%"></i></div>' +
         '<div class="num">' + (v ? v.toFixed(1) : '–') + '</div></div>';
     }).join('');
     const cant = STATS.filter((s) => !(g[s.id] > 0)).map((s) => s.name);
@@ -435,7 +489,7 @@
 
     const pk = state.perks;
     $('perksLine').textContent = pk.found
-      ? 'Gym-gain perks: ' + STATS.map((s) => s.name.slice(0, 3) + ' +' + ((pk.mult[s.id] - 1) * 100).toFixed(1) + '%').join(' · ')
+      ? 'Gym-gain perks: ' + STATS.map((s) => SHORT[s.id] + ' +' + ((pk.mult[s.id] - 1) * 100).toFixed(1) + '%').join(' · ')
       : 'Perks not loaded (your key may not include them), so no perk bonus is counted.';
 
     if (!(energy > 0)) {
@@ -470,7 +524,7 @@
     // All gyms, in dropdowns by tier
     const owned = ownedSpecials();
     const ownsStd = (n) => state.gymId > 24 || state.gymId >= n;
-    const dotsText = (g) => STATS.map((st) => st.name.slice(0, 3) + ' ' + (g[st.id] ? g[st.id].toFixed(1) : '–')).join(' · ');
+    const dotsText = (g) => STATS.map((st) => SHORT[st.id] + ' ' + (g[st.id] ? g[st.id].toFixed(1) : '–')).join(' · ');
     const tiers = [['Lightweight', 1, 8], ['Middleweight', 9, 16], ['Heavyweight', 17, 24], ['Specialist', 25, MAX_GYM]];
     let ownedCount = 0;
     const html = tiers.map(([tier, from, to]) => {
@@ -487,11 +541,6 @@
           chip = id === state.gymId ? '<span class="chip ok">Training here</span>'
             : has ? '<span class="chip met">Owned</span>'
             : isNext ? '<span class="chip next">Next</span>' : '<span class="chip">Not yet</span>';
-          if (isNext && NEXT_E[state.gymId]) {
-            const here = (gyms[state.gymId] && gyms[state.gymId].name) || 'your current gym';
-            req = '<br><span class="need">≈ ' + NEXT_E[state.gymId].toLocaleString('en-US') + ' energy needed</span>' +
-              '<span class="rq"> (trained in ' + here + ') · ' + money(COST[id]) + ' to join</span>';
-          }
         } else {
           const sp = SPECIALS.find((x) => x.id === id);
           const has = owned.indexOf(id) !== -1;
@@ -571,6 +620,7 @@
         energyNow: data.energy && typeof data.energy.current === 'number' ? data.energy.current : null,
       };
       renderGains();
+      $('gymsEmpty').hidden = true;
       setStatus('Updated ' + new Date().toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }));
     } catch (err) {
       setStatus(err.message, true);
@@ -588,6 +638,7 @@
     store.set(key);
     $('keyInput').value = '';
     showKeyState();
+    location.hash = '#stats';
     load();
   });
   $('keyInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('saveKey').click(); });
@@ -598,12 +649,29 @@
     $('statsBody').hidden = true;
     $('gymPanel').hidden = true;
     $('gainPanel').hidden = true;
+    $('gymsEmpty').hidden = false;
+    $('city').innerHTML = '';
+    $('heroTotal').textContent = '–';
     state = null;
     $('empty').hidden = false;
     setStatus('Key removed from this browser.');
   });
 
+  // Pages: #stats, #gyms, #setup
+  function route() {
+    const pages = ['stats', 'gyms', 'setup'];
+    let page = (location.hash || '').slice(1);
+    if (pages.indexOf(page) === -1) page = store.get() ? 'stats' : 'setup';
+    pages.forEach((p) => { $('p-' + p).hidden = p !== page; });
+    document.querySelectorAll('nav a').forEach((a) => {
+      if (a.getAttribute('href') === '#' + page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', route);
+
   showKeyState();
+  route();
   load();
 })();
 </script>
