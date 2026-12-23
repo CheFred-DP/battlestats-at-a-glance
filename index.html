@@ -137,6 +137,10 @@ details.drop details.drop>summary{font-size:18px}
 .calc label{color:var(--soft);font-size:14px}
 .calc input,.calc select{margin-top:4px;font-variant-numeric:tabular-nums}
 @media(max-width:820px){.calc{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.statpick{grid-column:1/-1;border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:10px}
+.statpick legend{color:var(--soft);font-size:14px;padding:0;margin-bottom:4px;width:100%}
+.statpick label{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:15px;background:var(--field);border:1px solid var(--line);border-radius:4px;padding:10px 16px;cursor:pointer}
+.statpick label:has(input:checked){border-color:var(--lit)}
 .result{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px}
 @media(max-width:820px){.result{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .res{background:var(--field);border-radius:4px;padding:12px 14px}
@@ -211,7 +215,12 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
     <h3>Gain calculator</h3>
     <p class="soft" style="margin-bottom:14px">Pick a stat and a gym and try any numbers. Blank boxes use yours from Torn.</p>
     <div class="calc">
-      <label>Stat<select id="cStat"><option value="strength">Strength</option><option value="speed">Speed</option><option value="defense">Defense</option><option value="dexterity">Dexterity</option></select></label>
+      <fieldset class="statpick" id="cStat"><legend>Stat</legend>
+        <label><input type="checkbox" value="strength" checked>Strength</label>
+        <label><input type="checkbox" value="speed">Speed</label>
+        <label><input type="checkbox" value="defense">Defense</label>
+        <label><input type="checkbox" value="dexterity">Dexterity</label>
+      </fieldset>
       <label>Gym<select id="cGym"></select></label>
       <label>Stat before training<input id="cValue" type="number" min="0" inputmode="numeric"></label>
       <label>Happy<input id="cHappy" type="number" min="0" max="99999" inputmode="numeric"></label>
@@ -746,14 +755,22 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
       for (let id = a; id <= b; id++) if (gyms[id]) o += '<option value="' + id + '">' + gyms[id].name + '</option>';
       return '<optgroup label="' + t + '">' + o + '</optgroup>';
     }).join('');
-    sel.value = keep || (state && state.gymId && state.gymId <= MAX_GYM ? String(state.gymId) : '24');
+    const mine = state && state.gymId && state.gymId <= MAX_GYM ? String(state.gymId) : '';
+    if (mine) { const o = sel.querySelector('option[value="' + mine + '"]'); if (o) o.textContent += ' (your gym)'; }
+    sel.value = (gymPicked && keep) || mine || keep || '24';
     if (!sel.value) sel.value = '24';
   }
+  // Stat checkboxes: one ticked at a time
+  const statBoxes = () => Array.from(document.querySelectorAll('#cStat input'));
+  const getStat = () => (statBoxes().find((b) => b.checked) || statBoxes()[0]).value;
+  const setStat = (v) => statBoxes().forEach((b) => { b.checked = b.value === v; });
+  statBoxes().forEach((b) => b.addEventListener('change', () => { setStat(b.value); renderCalc(); }));
+  let gymPicked = false; // true once the player picks a gym themselves
   const num = (id, fallback) => ($(id).value === '' ? fallback : Number($(id).value));
 
   function renderCalc() {
     const gyms = calcGymList();
-    const stat = $('cStat').value, gid = Number($('cGym').value) || 24, g = gyms[gid] || {};
+    const stat = getStat(), gid = Number($('cGym').value) || 24, g = gyms[gid] || {};
     const statName = STATS.find((x) => x.id === stat).name;
     const mine = state ? state.statMap[stat] : null;
     const bonusMine = state && state.perks.found ? (state.perks.mult[stat] - 1) * 100 : 0;
@@ -843,7 +860,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
     const gid = Object.keys(gyms).find((id) => clean(gyms[id].name) === clean(m[3]));
     if (!gid || Number(gid) > MAX_GYM) { msg.textContent = 'Could not find the gym \u201c' + m[3] + '\u201d in the list.'; return; }
     const by = n(m[4]), to = n(m[5]);
-    $('cStat').value = stat; $('cGym').value = gid;
+    setStat(stat); $('cGym').value = gid; gymPicked = true;
     $('cValue').value = String(Math.round((to - by) * 100) / 100);
     if (h) $('cHappy').value = String(n(h[1]));
     $('cEnergy').value = String(n(m[1]));
@@ -856,7 +873,8 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
   }
   $('cPaste').addEventListener('input', readPaste);
 
-  ['cStat', 'cGym', 'cValue', 'cHappy', 'cEnergy', 'cBonus', 'cTarget', 'cActual'].forEach((id) =>
+  $('cGym').addEventListener('change', () => { gymPicked = true; });
+  ['cGym', 'cValue', 'cHappy', 'cEnergy', 'cBonus', 'cTarget', 'cActual'].forEach((id) =>
     $(id).addEventListener('input', renderCalc));
 
   // Pages: #stats, #gyms, #setup
