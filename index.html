@@ -148,6 +148,10 @@ details.drop details.drop>summary{font-size:18px}
 .corr b{color:var(--ink)}
 .corr .up{color:var(--good)}.corr .down{color:var(--bad)}
 .corr button{padding:7px 12px;font-size:14px}
+.paste{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.paste textarea{width:100%;min-height:64px;resize:vertical;font:inherit;font-size:14px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:4px;padding:10px 12px}
+.paste textarea:focus{outline:none;border-color:var(--lit)}
+.paste .hint{margin-top:8px}
 
 /* Setup */
 .keyrow{display:flex;gap:10px;flex-wrap:wrap;max-width:620px}
@@ -219,6 +223,12 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
     <div class="result" id="cResult"></div>
     <p class="calc-note" id="cNote"></p>
     <div class="corr" id="cCorr" hidden></div>
+    <div class="paste">
+      <h3>Calibrate with a real train</h3>
+      <p class="soft" style="margin-bottom:10px">After you train in Torn, copy the message (“You used 500 energy and 259 happiness training your defense…”) and paste it here. The calculator fills itself in and shows how close the estimate was.</p>
+      <textarea id="cPaste" placeholder="Paste Torn's training message here"></textarea>
+      <p class="soft hint" id="cPasteMsg"></p>
+    </div>
   </div>
   <div class="empty" id="gymsEmpty">Connect your Torn API key on the Setup page to see your own gains and best gyms.</div>
   <div class="panel" id="gainPanel" hidden>
@@ -795,7 +805,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
   function setCorr(v) {
     corr = v;
     try { if (v === 1) localStorage.removeItem(CORR_STORE); else localStorage.setItem(CORR_STORE, String(v)); } catch (e) {}
-    $('cActual').value = '';
+    $('cActual').value = ''; $('cPaste').value = ''; $('cPasteMsg').textContent = '';
     renderCalc();
     if (state) renderGains();
   }
@@ -817,6 +827,32 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
     if (u) u.addEventListener('click', () => { const f = Number(el.dataset.f); if (f > 0.5 && f < 2) setCorr(f); });
     if (x) x.addEventListener('click', () => setCorr(1));
   }
+
+  // Reads Torn's gym message, e.g. "You used 500 energy and 259 happiness training your defense 50 times in The Edge
+  // increasing it by 1,596,539.07 to 170,796,022.66. The starting happy was 3,446."
+  function readPaste() {
+    const t = $('cPaste').value.replace(/\s+/g, ' ').trim(), msg = $('cPasteMsg');
+    if (!t) { msg.textContent = ''; return; }
+    const n = (x) => Number(String(x).replace(/,/g, ''));
+    const m = t.match(/used ([\d,]+) energy.*?training your (strength|speed|defen[cs]e|dexterity) [\d,]+ times? in (.+?) increasing it by ([\d,]+(?:\.\d+)?) to ([\d,]+(?:\.\d+)?)/i);
+    const h = t.match(/starting happ(?:y|iness) was ([\d,]+)/i);
+    if (!m || !h) { msg.textContent = "That doesn't look like Torn's training message. Copy the whole line, including \u201cThe starting happy was\u2026\u201d."; return; }
+    const stat = m[2].toLowerCase().replace('defence', 'defense');
+    const clean = (x) => x.toLowerCase().replace(/[\u2019'`]/g, '').replace(/^the /, '').trim();
+    const gyms = calcGymList();
+    const gid = Object.keys(gyms).find((id) => clean(gyms[id].name) === clean(m[3]));
+    if (!gid || Number(gid) > MAX_GYM) { msg.textContent = 'Could not find the gym \u201c' + m[3] + '\u201d in the list.'; return; }
+    const by = n(m[4]), to = n(m[5]);
+    $('cStat').value = stat; $('cGym').value = gid;
+    $('cValue').value = String(Math.round((to - by) * 100) / 100);
+    $('cHappy').value = String(n(h[1])); $('cEnergy').value = String(n(m[1]));
+    $('cTarget').value = ''; $('cActual').value = String(by);
+    if (!state) $('cBonus').value = $('cBonus').value || '';
+    msg.textContent = 'Filled in: ' + STATS.find((x) => x.id === stat).name + ' in ' + gyms[gid].name + '.' +
+      (state ? ' Gym gain bonus uses yours from Torn.' : ' Enter your gym gain bonus % (Torn shows it on the gym page), or connect your key.');
+    renderCalc();
+  }
+  $('cPaste').addEventListener('input', readPaste);
 
   ['cStat', 'cGym', 'cValue', 'cHappy', 'cEnergy', 'cBonus', 'cTarget', 'cActual'].forEach((id) =>
     $(id).addEventListener('input', renderCalc));
