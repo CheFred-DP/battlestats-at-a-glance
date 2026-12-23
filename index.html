@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battle Stats At A Glance</title>
+<meta name="color-scheme" content="dark">
+<style>
+  :root {
+    --bg: #0d1014;
+    --panel: #151a21;
+    --panel-2: #1b222b;
+    --line: #2a333f;
+    --text: #d7dde5;
+    --muted: #8a96a6;
+    --accent: #4fb37a;
+    --error: #e0736b;
+    --str: #e08a5b;
+    --spd: #5ba8e0;
+    --def: #7fbf6a;
+    --dex: #c38ae0;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body {
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh; display: flex; flex-direction: column;
+  }
+  main { width: 100%; max-width: 760px; margin: 0 auto; padding: 24px 16px 40px; flex: 1; }
+  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: .2px; }
+  .sub { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
+
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
+
+  .keyrow { display: flex; gap: 8px; flex-wrap: wrap; }
+  .keyrow input {
+    flex: 1 1 220px; min-width: 0; background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font: inherit; letter-spacing: .05em;
+  }
+  .keyrow input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+    padding: 10px 14px; font: inherit; font-weight: 600; cursor: pointer;
+  }
+  button:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #0b1a11; }
+  button:disabled { opacity: .5; cursor: default; }
+  .hint { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
+  .hint a { color: var(--accent); }
+  .saved { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .saved span { color: var(--muted); }
+
+  .status { font-size: 13px; color: var(--muted); min-height: 1.4em; margin: -4px 0 12px; }
+  .status.error { color: var(--error); }
+
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .stat { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 14px; position: relative; overflow: hidden; }
+  .stat::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c); }
+  .stat .name { color: var(--muted); font-size: 13px; }
+  .stat .value { font-size: 24px; font-weight: 700; margin: 2px 0 8px; font-variant-numeric: tabular-nums; word-break: break-all; }
+  .bar { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--c); transition: width .4s; }
+  .stat .pct { color: var(--muted); font-size: 12px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .total { display: flex; justify-content: space-between; align-items: baseline; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .total .value { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .empty { color: var(--muted); text-align: center; padding: 18px 0; }
+
+  footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; text-align: center; padding: 16px; }
+  footer a { color: var(--accent); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+  @media (max-width: 420px) { .stat .value { font-size: 20px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Battle Stats At A Glance</h1>
+  <p class="sub">Your Torn City battle stats, straight from the Torn API.</p>
+
+  <section class="panel" id="keyPanel">
+    <h2>Your API key</h2>
+    <div id="keyEntry">
+      <div class="keyrow">
+        <input id="keyInput" type="password" inputmode="text" autocomplete="off" spellcheck="false"
+               placeholder="Paste your Torn API key" maxlength="16" aria-label="Torn API key">
+        <button class="primary" id="saveKey">Save &amp; load</button>
+      </div>
+      <p class="hint">
+        Need a key? <a href="https://www.torn.com/preferences.php#tab=api?step=addNewKey&amp;title=Battle%20Stats%20At%20A%20Glance&amp;type=3"
+        target="_blank" rel="noopener">Create one on Torn</a> with <b>Limited Access</b>.
+        Your key is saved only in this browser and is only ever sent to api.torn.com, to read your battle stats.
+      </p>
+    </div>
+    <div id="keySaved" class="saved" hidden>
+      <span id="keyLabel">Key saved</span>
+      <div style="display:flex;gap:8px">
+        <button class="primary" id="refresh">↻ Refresh</button>
+        <button id="removeKey">Remove key</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Battle stats</h2>
+    <div class="status" id="status"></div>
+    <div id="statsWrap">
+      <div class="empty" id="empty">Save your API key to load your stats.</div>
+      <div id="statsBody" hidden>
+        <div class="stats" id="stats"></div>
+        <div class="total"><span class="name">Total</span><span class="value" id="total">–</span></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Made by <a href="https://www.torn.com/profiles.php?XID=3936428" target="_blank" rel="noopener">CheFred [3936428]</a>
+</footer>
+
+<script>
+(function () {
+  const KEY_STORE = 'bsag.apiKey';
+  const STATS = [
+    { id: 'strength',  name: 'Strength',  color: 'var(--str)' },
+    { id: 'speed',     name: 'Speed',     color: 'var(--spd)' },
+    { id: 'defense',   name: 'Defense',   color: 'var(--def)' },
+    { id: 'dexterity', name: 'Dexterity', color: 'var(--dex)' },
+  ];
+  const $ = (id) => document.getElementById(id);
+  const fmt = (n) => Math.round(n).toLocaleString('en-US');
+
+  // localStorage can be unavailable (private mode, some embeds): fall back to memory
+  let memKey = '';
+  const store = {
+    get() { try { return localStorage.getItem(KEY_STORE) || ''; } catch (e) { return memKey; } },
+    set(v) { memKey = v; try { localStorage.setItem(KEY_STORE, v); } catch (e) {} },
+    clear() { memKey = ''; try { localStorage.removeItem(KEY_STORE); } catch (e) {} },
+  };
+
+  function setStatus(msg, isError) {
+    const s = $('status');
+    s.textContent = msg || '';
+    s.classList.toggle('error', !!isError);
+  }
+
+  function showKeyState() {
+    const key = store.get();
+    $('keyEntry').hidden = !!key;
+    $('keySaved').hidden = !key;
+    if (key) $('keyLabel').textContent = 'Key saved (…' + key.slice(-4) + ')';
+  }
+
+  function renderStats(values) {
+    const total = values.reduce((a, b) => a + b, 0);
+    $('stats').innerHTML = STATS.map((s, i) => {
+      const pct = total ? (values[i] / total) * 100 : 0;
+      return '<div class="stat" style="--c:' + s.color + '">' +
+        '<div class="name">' + s.name + '</div>' +
+        '<div class="value">' + fmt(values[i]) + '</div>' +
+        '<div class="bar"><i style="width:' + pct.toFixed(2) + '%"></i></div>' +
+        '<div class="pct">' + pct.toFixed(1) + '% of total</div></div>';
+    }).join('');
+    $('total').textContent = fmt(total);
+    $('empty').hidden = true;
+    $('statsBody').hidden = false;
+  }
+
+  // Reads a stat from either API shape: v1 {strength: 123.4} or v2 {battlestats: {strength: {value: 123.4}}}
+  function pick(data, name) {
+    if (typeof data[name] === 'number') return data[name];
+    const b = data.battlestats && data.battlestats[name];
+    if (typeof b === 'number') return b;
+    if (b && typeof b.value === 'number') return b.value;
+    throw new Error('Could not find ' + name + ' in the API response.');
+  }
+
+  async function load() {
+    const key = store.get();
+    if (!key) return;
+    $('refresh').disabled = true;
+    setStatus('Loading…');
+    try {
+      const url = 'https://api.torn.com/user/?selections=battlestats&comment=BattleStatsAtAGlance&key=' + encodeURIComponent(key);
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error('Torn API returned HTTP ' + resp.status);
+      const data = await resp.json();
+      if (data.error) {
+        // Bad or disabled key: remove it so it isn't retried (Torn may block an IP for repeated bad keys)
+        if ([1, 2, 10, 13, 18].indexOf(data.error.code) !== -1) {
+          store.clear();
+          showKeyState();
+        }
+        throw new Error('Torn API error ' + data.error.code + ': ' + data.error.error);
+      }
+      renderStats(STATS.map((s) => pick(data, s.id)));
+      setStatus('Updated ' + new Date().toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }));
+    } catch (err) {
+      setStatus(err.message, true);
+    } finally {
+      $('refresh').disabled = false;
+    }
+  }
+
+  $('saveKey').addEventListener('click', () => {
+    const key = $('keyInput').value.trim();
+    if (!/^[A-Za-z0-9]{16}$/.test(key)) {
+      setStatus("That doesn't look like a Torn API key (16 letters and numbers).", true);
+      return;
+    }
+    store.set(key);
+    $('keyInput').value = '';
+    showKeyState();
+    load();
+  });
+  $('keyInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('saveKey').click(); });
+  $('refresh').addEventListener('click', load);
+  $('removeKey').addEventListener('click', () => {
+    store.clear();
+    showKeyState();
+    $('statsBody').hidden = true;
+    $('empty').hidden = false;
+    setStatus('Key removed from this browser.');
+  });
+
+  showKeyState();
+  load();
+})();
+</script>
+</body>
+</html>
