@@ -171,7 +171,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
 </head>
 <body>
 <header><div class="wrap bar"><span class="name">Battle Stats At A Glance</span>
-<nav aria-label="Pages"><a href="#stats">Stats</a><a href="#gyms">Gyms</a><a href="#setup">Setup</a></nav></div></header>
+<nav aria-label="Pages"><a href="#stats">Stats</a><a href="#gyms">Training</a><a href="#setup">Setup</a></nav></div></header>
 <div id="msg" role="alert" hidden><div class="wrap"></div></div>
 
 <main>
@@ -207,9 +207,9 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
   </div>
 </section>
 
-<!-- ============ Gyms page ============ -->
+<!-- ============ Training page ============ -->
 <section id="p-gyms" class="wrap page" hidden>
-  <h2>Gains &amp; best gyms</h2>
+  <h2>Calculator</h2>
   <p class="soft">Estimated gains for your energy and happy, the best gym you can use for each stat, and every gym.</p>
   <div class="panel" id="calcPanel">
     <h3>Gain calculator</h3>
@@ -227,7 +227,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
       <label>Energy<input id="cEnergy" type="number" min="0" step="5" inputmode="numeric"></label>
       <label>Gym gain bonus %<input id="cBonus" type="number" min="0" step="0.1" inputmode="decimal"></label>
       <label>Target stat (optional)<input id="cTarget" type="number" min="0" inputmode="numeric" placeholder="e.g. 50,000,000"></label>
-      <label>Actual gain from Torn (optional)<input id="cActual" type="number" min="0" step="any" inputmode="decimal" placeholder="To calibrate estimates"></label>
+      <label hidden>Actual gain from Torn<input id="cActual" type="number" min="0" step="any" inputmode="decimal" placeholder="To calibrate estimates"></label>
     </div>
     <div class="result" id="cResult"></div>
     <p class="calc-note" id="cNote"></p>
