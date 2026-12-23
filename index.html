@@ -66,6 +66,20 @@
   .total .value { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .empty { color: var(--muted); text-align: center; padding: 18px 0; }
 
+  .gym-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .gym-name { font-size: 22px; font-weight: 700; color: var(--accent); }
+  .gym-meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+    background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .dots { margin-top: 14px; display: grid; gap: 10px; }
+  .dot-row { display: grid; grid-template-columns: 92px 1fr 46px; align-items: center; gap: 10px; }
+  .dot-row .label { color: var(--muted); font-size: 14px; }
+  .dot-row .num { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .dot-row.best .label { color: var(--text); font-weight: 600; }
+  .dot-row.none .num, .dot-row.none .label { color: #5b6573; }
+  .best-tag { color: var(--accent); font-size: 11px; font-weight: 700; margin-left: 4px; }
+  .gym-note { color: var(--muted); font-size: 13px; margin: 14px 0 0; }
+
   footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; text-align: center; padding: 16px; }
   footer a { color: var(--accent); text-decoration: none; }
   footer a:hover { text-decoration: underline; }
@@ -88,7 +102,7 @@
       <p class="hint">
         Need a key? <a href="https://www.torn.com/preferences.php#tab=api?step=addNewKey&amp;title=Battle%20Stats%20At%20A%20Glance&amp;type=3"
         target="_blank" rel="noopener">Create one on Torn</a> with <b>Limited Access</b>.
-        Your key is saved only in this browser and is only ever sent to api.torn.com, to read your battle stats.
+        Your key is saved only in this browser and is only ever sent to api.torn.com, to read your battle stats and current gym.
       </p>
     </div>
     <div id="keySaved" class="saved" hidden>
@@ -111,6 +125,10 @@
       </div>
     </div>
   </section>
+  <section class="panel" id="gymPanel" hidden>
+    <h2>Current gym</h2>
+    <div id="gymBody"></div>
+  </section>
 </main>
 
 <footer>
@@ -125,6 +143,22 @@
     { id: 'speed',     name: 'Speed',     color: 'var(--spd)' },
     { id: 'defense',   name: 'Defense',   color: 'var(--def)' },
     { id: 'dexterity', name: 'Dexterity', color: 'var(--dex)' },
+  ];
+  const GYM_STORE = 'bsag.gyms';
+  const GYM_MAX_AGE = 24 * 60 * 60 * 1000; // the gym list rarely changes: fetch it once a day
+  // Built-in gym list [id, name, Str, Spd, Def, Dex dots], used only if the API's gym list can't be loaded
+  const GYMS_FALLBACK = [
+    [1,'Premier Fitness',2,2,2,2],[2,'Average Joes',2.4,2.4,2.7,2.4],[3,"Woody's Workout Club",2.7,3.2,3,2.7],
+    [4,'Beach Bods',3.2,3.2,3.2,0],[5,'Silver Gym',3.4,3.6,3.4,3.2],[6,'Pour Femme',3.4,3.6,3.6,3.8],
+    [7,'Davies Den',3.7,0,3.7,3.7],[8,'Global Gym',4,4,4,4],[9,'Knuckle Heads',4.8,4.4,4,4.2],
+    [10,'Pioneer Fitness',4.4,4.6,4.8,4.4],[11,'Anabolic Anomalies',5,4.6,5.2,4.6],[12,'Core',5,5.2,5,5],
+    [13,'Racing Fitness',5,5.4,4.8,5.2],[14,'Complete Cardio',5.5,5.7,5.5,5.2],[15,'Legs, Bums and Tums',0,5.5,5.5,5.7],
+    [16,'Deep Burn',6,6,6,6],[17,'Apollo Gym',6,6.2,6.4,6.2],[18,'Gun Shop',6.5,6.4,6.2,6.2],
+    [19,'Force Training',6.4,6.5,6.4,6.8],[20,"Cha Cha's",6.4,6.4,6.8,7],[21,'Atlas',7,6.4,6.4,6.5],
+    [22,'Last Round',6.8,6.5,7,6.5],[23,'The Edge',6.8,7,7,6.8],[24,"George's",7.3,7.3,7.3,7.3],
+    [25,'Balboas Gym',0,0,7.5,7.5],[26,'Frontline Fitness',7.5,7.5,0,0],[27,'Gym 3000',8,0,0,0],
+    [28,'Mr. Isoyamas',0,0,8,0],[29,'Total Rebound',0,8,0,0],[30,'Elites',0,0,0,8],
+    [31,'The Sports Science Lab',9,9,9,9],[32,'Fight Club',10,10,10,10],
   ];
   const $ = (id) => document.getElementById(id);
   const fmt = (n) => Math.round(n).toLocaleString('en-US');
@@ -174,13 +208,72 @@
     throw new Error('Could not find ' + name + ' in the API response.');
   }
 
+  function tierOf(id) {
+    if (id <= 8) return 'Lightweight';
+    if (id <= 16) return 'Middleweight';
+    if (id <= 24) return 'Heavyweight';
+    return 'Specialist';
+  }
+
+  // Torn's gym list, cached in this browser for a day. Dots come back as e.g. 73 and become 7.3.
+  async function getGyms(key) {
+    try {
+      const c = JSON.parse(localStorage.getItem(GYM_STORE) || 'null');
+      if (c && Date.now() - c.t < GYM_MAX_AGE && c.gyms) return { gyms: c.gyms, fromApi: true };
+    } catch (e) {}
+    try {
+      const resp = await fetch('https://api.torn.com/torn/?selections=gyms&comment=BattleStatsAtAGlance&key=' + encodeURIComponent(key));
+      const data = await resp.json();
+      if (data.error || !data.gyms) throw new Error('no gyms');
+      const dots = (v) => { const n = Number(v) || 0; return n > 15 ? n / 10 : n; };
+      const gyms = {};
+      const list = Array.isArray(data.gyms) ? data.gyms : Object.keys(data.gyms).map((id) => Object.assign({ id: id }, data.gyms[id]));
+      list.forEach((g) => {
+        gyms[Number(g.id)] = { name: g.name, energy: Number(g.energy) || null,
+          strength: dots(g.strength), speed: dots(g.speed), defense: dots(g.defense), dexterity: dots(g.dexterity) };
+      });
+      try { localStorage.setItem(GYM_STORE, JSON.stringify({ t: Date.now(), gyms: gyms })); } catch (e) {}
+      return { gyms: gyms, fromApi: true };
+    } catch (e) {
+      const gyms = {};
+      GYMS_FALLBACK.forEach((g) => { gyms[g[0]] = { name: g[1], energy: null, strength: g[2], speed: g[3], defense: g[4], dexterity: g[5] }; });
+      return { gyms: gyms, fromApi: false };
+    }
+  }
+
+  function renderGym(id, gymList) {
+    const panel = $('gymPanel');
+    if (!id) { panel.hidden = true; return; }
+    const g = gymList.gyms[id];
+    panel.hidden = false;
+    if (!g) { $('gymBody').innerHTML = '<div class="gym-name">Gym #' + id + '</div>'; return; }
+    const top = Math.max.apply(null, STATS.map((s) => g[s.id] || 0));
+    const meta = [tierOf(id) + ' gym', g.energy ? g.energy + ' energy per train' : null].filter(Boolean).join(' · ');
+    const rows = STATS.map((s) => {
+      const v = g[s.id] || 0;
+      const cls = v === 0 ? 'none' : (v === top ? 'best' : '');
+      return '<div class="dot-row ' + cls + '" style="--c:' + s.color + '">' +
+        '<div class="label">' + s.name + (cls === 'best' ? '<span class="best-tag">BEST HERE</span>' : '') + '</div>' +
+        '<div class="bar"><i style="width:' + (v * 10) + '%"></i></div>' +
+        '<div class="num">' + (v ? v.toFixed(1) : '–') + '</div></div>';
+    }).join('');
+    const cant = STATS.filter((s) => !(g[s.id] > 0)).map((s) => s.name);
+    $('gymBody').innerHTML =
+      '<div class="gym-head"><div><div class="gym-name">' + g.name + '</div><div class="gym-meta">' + meta + '</div></div>' +
+      '<span class="tag">Gym dots</span></div>' +
+      '<div class="dots">' + rows + '</div>' +
+      '<p class="gym-note">More dots = more stats for the same energy.' +
+      (cant.length ? ' You can\'t train ' + cant.join(' or ') + ' here.' : '') +
+      (gymList.fromApi ? '' : ' (Built-in gym data: the API gym list couldn\'t be loaded.)') + '</p>';
+  }
+
   async function load() {
     const key = store.get();
     if (!key) return;
     $('refresh').disabled = true;
     setStatus('Loading…');
     try {
-      const url = 'https://api.torn.com/user/?selections=battlestats&comment=BattleStatsAtAGlance&key=' + encodeURIComponent(key);
+      const url = 'https://api.torn.com/user/?selections=battlestats,gym&comment=BattleStatsAtAGlance&key=' + encodeURIComponent(key);
       const resp = await fetch(url);
       if (!resp.ok) throw new Error('Torn API returned HTTP ' + resp.status);
       const data = await resp.json();
@@ -193,6 +286,8 @@
         throw new Error('Torn API error ' + data.error.code + ': ' + data.error.error);
       }
       renderStats(STATS.map((s) => pick(data, s.id)));
+      const gymId = Number(data.active_gym) || 0;
+      renderGym(gymId, gymId ? await getGyms(key) : null);
       setStatus('Updated ' + new Date().toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }));
     } catch (err) {
       setStatus(err.message, true);
@@ -218,6 +313,7 @@
     store.clear();
     showKeyState();
     $('statsBody').hidden = true;
+    $('gymPanel').hidden = true;
     $('empty').hidden = false;
     setStatus('Key removed from this browser.');
   });
