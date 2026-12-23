@@ -144,6 +144,10 @@ details.drop details.drop>summary{font-size:18px}
 .res .v{font:700 24px/1.15 "Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums;word-break:break-all}
 .res.main .v{color:var(--lit);font-size:30px}
 .calc-note{color:var(--soft);font-size:14px;margin-top:12px}
+.corr{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px;padding:12px 14px;background:var(--field);border-radius:4px;font-size:14px;color:var(--soft)}
+.corr b{color:var(--ink)}
+.corr .up{color:var(--good)}.corr .down{color:var(--bad)}
+.corr button{padding:7px 12px;font-size:14px}
 
 /* Setup */
 .keyrow{display:flex;gap:10px;flex-wrap:wrap;max-width:620px}
@@ -210,9 +214,11 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
       <label>Energy<input id="cEnergy" type="number" min="0" step="5" inputmode="numeric"></label>
       <label>Gym gain bonus %<input id="cBonus" type="number" min="0" step="0.1" inputmode="decimal"></label>
       <label>Target stat (optional)<input id="cTarget" type="number" min="0" inputmode="numeric" placeholder="e.g. 50,000,000"></label>
+      <label>Actual gain from Torn (optional)<input id="cActual" type="number" min="0" step="any" inputmode="decimal" placeholder="To calibrate estimates"></label>
     </div>
     <div class="result" id="cResult"></div>
     <p class="calc-note" id="cNote"></p>
+    <div class="corr" id="cCorr" hidden></div>
   </div>
   <div class="empty" id="gymsEmpty">Connect your Torn API key on the Setup page to see your own gains and best gyms.</div>
   <div class="panel" id="gainPanel" hidden>
@@ -290,6 +296,10 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
   ];
   const OWNED_STORE = 'bsag.ownedSpecial';
   const INPUT_STORE = 'bsag.inputs';
+  const CORR_STORE = 'bsag.correction';
+  // Personal correction: real Torn gain ÷ formula estimate, saved from a real train. Applies to every estimate.
+  let corr = 1;
+  try { const c = Number(localStorage.getItem(CORR_STORE)); if (c > 0.5 && c < 2) corr = c; } catch (e) {}
   // Formula constants per stat (Vladar's Training Formula v2)
   const AB = { strength: [1600, 1700], speed: [1600, 2000], defense: [2100, -600], dexterity: [1800, 1500] };
   // Specialist gyms: what you must own first, and the stat requirement (s = your stats)
@@ -454,7 +464,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
       const e = Math.min(step, left);
       const s = Math.min(S, 50000000);
       const dS = Math.max(0, (s * r4(1 + 0.07 * r4(Math.log(1 + H / 250))) + 8 * Math.pow(H, 1.05)
-        + (1 - Math.pow(H / 99999, 2)) * A + B) / 200000 * dots * e * mult);
+        + (1 - Math.pow(H / 99999, 2)) * A + B) / 200000 * dots * e * mult * corr);
       total += dS; S += dS; H = Math.max(0, H - e / 2); left -= e;
     }
     return total;
@@ -691,8 +701,9 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
 
   /* ---------- Gain calculator ---------- */
   // Trains one at a time like gain(); optionally stops as soon as `target` is reached.
-  function simulate(stat, statNow, happy, dots, energy, mult, ept, target) {
+  function simulate(stat, statNow, happy, dots, energy, mult, ept, target, raw) {
     const [A, B] = AB[stat];
+    const c = raw ? 1 : corr;
     const step = ept > 0 ? ept : 10;
     const r4 = (x) => Math.round(x * 1e4) / 1e4;
     let S = statNow, H = Math.max(0, happy), left = energy, used = 0, trains = 0;
@@ -701,7 +712,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
       const e = Math.min(step, left);
       const s = Math.min(S, 50000000);
       const dS = Math.max(0, (s * r4(1 + 0.07 * r4(Math.log(1 + H / 250))) + 8 * Math.pow(H, 1.05)
-        + (1 - Math.pow(H / 99999, 2)) * A + B) / 200000 * dots * e * mult);
+        + (1 - Math.pow(H / 99999, 2)) * A + B) / 200000 * dots * e * mult * c);
       S += dS; H = Math.max(0, H - e / 2); left -= e; used += e; trains++;
       if (dS <= 0) break;
     }
@@ -748,15 +759,19 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
     const box = (k, v, main) => '<div class="res' + (main ? ' main' : '') + '"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>';
     if (!(S >= 0) || S == null || H == null || !(E > 0)) {
       $('cResult').innerHTML = '';
+      renderCorr(null, 0);
       $('cNote').textContent = 'Fill in stat, happy and energy' + (state ? '' : ' (or connect your key on Setup to use yours)') + '.';
       return;
     }
     if (!(dots > 0)) {
       $('cResult').innerHTML = '';
+      renderCorr(null, 0);
       $('cNote').textContent = (g.name || 'This gym') + " can't train " + statName + '.';
       return;
     }
     const r = simulate(stat, S, H, dots, E, 1 + bonus / 100, ept, target);
+    if (!target) r.rawGain = simulate(stat, S, H, dots, E, 1 + bonus / 100, ept, 0, true).gain;
+    renderCorr(target ? null : r, num('cActual', 0));
     if (target) {
       $('cResult').innerHTML =
         box(r.reached ? 'Energy needed' : 'Not reached', r.reached ? fmt(r.used) : '—', true) +
@@ -776,7 +791,34 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
         ' happy with +' + bonus.toFixed(1) + '% gym gains: about ' + (r.gain / E).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' stats per energy.';
     }
   }
-  ['cStat', 'cGym', 'cValue', 'cHappy', 'cEnergy', 'cBonus', 'cTarget'].forEach((id) =>
+  function pct(f) { const p = (f - 1) * 100; return (p >= 0 ? '+' : '') + p.toFixed(2) + '%'; }
+  function setCorr(v) {
+    corr = v;
+    try { if (v === 1) localStorage.removeItem(CORR_STORE); else localStorage.setItem(CORR_STORE, String(v)); } catch (e) {}
+    $('cActual').value = '';
+    renderCalc();
+    if (state) renderGains();
+  }
+  // Shows the saved correction, and when an actual gain is typed, how far off the formula was.
+  function renderCorr(r, actual) {
+    const el = $('cCorr');
+    let h = '';
+    if (corr !== 1) h += '<span>Your correction: <b>' + pct(corr) + '</b> on every estimate.</span><button type="button" class="quiet" id="corrReset">Reset</button>';
+    if (r && actual > 0 && r.rawGain > 0) {
+      const f = actual / r.rawGain, diff = actual - r.gain;
+      h += '<span>Torn gave <b>' + fmt(actual) + '</b>, estimate <b>' + fmt(r.gain) + '</b> (<span class="' + (diff >= 0 ? 'up' : 'down') + '">' +
+        (diff >= 0 ? '+' : '−') + fmt(Math.abs(diff)) + '</span>).</span>';
+      if (Math.abs(f - corr) > 0.0001) h += '<button type="button" id="corrUse">Use as correction (' + pct(f) + ')</button>';
+      el.dataset.f = String(f);
+    }
+    el.hidden = !h;
+    el.innerHTML = h;
+    const u = $('corrUse'), x = $('corrReset');
+    if (u) u.addEventListener('click', () => { const f = Number(el.dataset.f); if (f > 0.5 && f < 2) setCorr(f); });
+    if (x) x.addEventListener('click', () => setCorr(1));
+  }
+
+  ['cStat', 'cGym', 'cValue', 'cHappy', 'cEnergy', 'cBonus', 'cTarget', 'cActual'].forEach((id) =>
     $(id).addEventListener('input', renderCalc));
 
   // Pages: #stats, #gyms, #setup
