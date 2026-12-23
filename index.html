@@ -67,6 +67,11 @@ nav a[aria-current]{background:var(--city);color:var(--lit)}
 .page > p{margin-bottom:18px}
 .panel{background:var(--panel);border-radius:4px;padding:16px;margin-bottom:16px}
 .panel h3{font-size:22px;margin-bottom:12px}
+#p-help h3{margin-top:30px}
+#p-help p,#p-help ul{max-width:76ch;margin:8px 0 0}
+#p-help ul{padding-left:22px}#p-help li{margin-top:6px}
+#p-help .tip{background:var(--soon);border-radius:4px;padding:16px 18px;margin-top:24px;max-width:76ch}
+#p-help .tip h3{margin:0 0 6px}#p-help .tip p{margin:0}
 .status{color:var(--soft);font-size:15px}
 .status.error{color:var(--bad)}
 .empty{color:var(--soft);padding:12px 0}
@@ -171,7 +176,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
 </head>
 <body>
 <header><div class="wrap bar"><span class="name">Battle Stats At A Glance</span>
-<nav aria-label="Pages"><a href="#stats">Stats</a><a href="#gyms">Training</a><a href="#setup">Setup</a></nav></div></header>
+<nav aria-label="Pages"><a href="#stats">Stats</a><a href="#gyms">Training</a><a href="#help">Help</a><a href="#setup">Setup</a></nav></div></header>
 <div id="msg" role="alert" hidden><div class="wrap"></div></div>
 
 <main>
@@ -259,6 +264,45 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
       <p class="gym-note">Regular gyms unlock in order, so every gym up to your current one counts as owned. Tick the specialist gyms you've bought: one counts as usable when it's ticked and your stats meet its requirement.</p>
     </div>
   </div>
+</section>
+
+<!-- ============ Setup page ============ -->
+<!-- ============ Help page ============ -->
+<section id="p-help" class="wrap page" hidden>
+  <h2>How to use Battle Stats At A Glance</h2>
+  <p class="soft">See your battle stats at a glance, estimate your gym gains and find the best gym for each stat.</p>
+
+  <div class="tip"><h3>Gains are only an estimate</h3><p>Estimates use the most current community training formula, so real gains can be a little different. For the closest numbers, calibrate the calculator with one of your own training sessions (see Training below).</p></div>
+
+  <h3>Getting started</h3>
+  <ul>
+    <li>Go to <b>Setup</b> and click <b>Create a custom key on Torn</b>. The form opens already filled in with Limited Access, the only access this page needs.</li>
+    <li>Create the key on Torn, copy it, paste it into the box on Setup and click <b>Connect</b>.</li>
+    <li>You only need to do this once per browser. Your key stays saved there until you remove it.</li>
+  </ul>
+
+  <h3>Stats</h3>
+  <ul>
+    <li>Shows your Strength, Speed, Defense and Dexterity, your total, and each stat's share of the total.</li>
+    <li><b>Current gym</b> shows the gym you're training in, its energy per train and its dots for each stat.</li>
+    <li>Click <b>Refresh from Torn</b> to update your numbers after training.</li>
+  </ul>
+
+  <h3>Training</h3>
+  <ul>
+    <li><b>Calculator:</b> tick a stat and pick a gym. It starts on your current gym. Blank boxes use your numbers from Torn, or type your own to try a different happy, energy or gym.</li>
+    <li><b>Target stat:</b> enter a goal and the calculator shows the energy needed to reach it from where you are.</li>
+    <li><b>Calibrate with a real train:</b> after a training session, copy the training message from the gym (“You used xxx energy and xxx happiness training your defense…”) and paste it into the box. Click <b>Use as correction</b>, and every estimate on the page includes it. Bigger sessions give a better correction. Click <b>Reset</b> to remove it.</li>
+    <li><b>Stat cards:</b> your estimated gain for each stat with your current energy and happy, plus the best gym you can use for it.</li>
+    <li><b>All gyms:</b> every lightweight, middleweight, heavyweight and specialist gym with its dots and energy. Regular gyms unlock in order, so every gym up to your current one counts as owned. Tick the specialist gyms you've bought.</li>
+  </ul>
+
+  <h3>Your key and privacy</h3>
+  <ul>
+    <li>Your key is saved only in your own browser and is only ever sent to Torn (api.torn.com). Nothing is stored or sent anywhere else.</li>
+    <li>It reads only your battle stats, gym, happy, energy and gym-gain perks. It can't change anything on your account.</li>
+    <li>To disconnect, click <b>Remove key</b> on Setup. You can also delete the key on Torn at any time.</li>
+  </ul>
 </section>
 
 <!-- ============ Setup page ============ -->
@@ -879,7 +923,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
 
   // Pages: #stats, #gyms, #setup
   function route() {
-    const pages = ['stats', 'gyms', 'setup'];
+    const pages = ['stats', 'gyms', 'help', 'setup'];
     let page = (location.hash || '').slice(1);
     if (pages.indexOf(page) === -1) page = store.get() ? 'stats' : 'setup';
     pages.forEach((p) => { $('p-' + p).hidden = p !== page; });
