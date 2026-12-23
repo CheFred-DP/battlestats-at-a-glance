@@ -95,6 +95,20 @@
   .gain .here { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .gain .sub2 { color: var(--muted); font-size: 13px; margin-top: 4px; }
   .gain .better { color: var(--accent); font-weight: 700; }
+  details.drop { margin-top: 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; }
+  details.drop > summary { list-style: none; cursor: pointer; padding: 11px 14px; display: flex; justify-content: space-between;
+    align-items: center; gap: 8px; font-weight: 600; }
+  details.drop > summary::-webkit-details-marker { display: none; }
+  details.drop > summary::after { content: "▾"; color: var(--muted); transition: transform .2s; }
+  details.drop[open] > summary::after { transform: rotate(180deg); }
+  details.drop > summary .count { color: var(--muted); font-weight: 400; font-size: 13px; margin-left: auto; }
+  details.drop .inner { padding: 0 14px 10px; }
+  details.drop details.drop { background: var(--panel); }
+  .g-row { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .g-row:first-child { border-top: 0; }
+  .g-row input { width: 18px; height: 18px; accent-color: var(--accent); }
+  .g-row .nm { font-weight: 600; }
+  .g-row .rq { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
   .specials { margin-top: 18px; }
   .specials h3 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 0 0 8px; text-transform: uppercase; letter-spacing: .08em; }
   .sp-row { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
@@ -170,9 +184,11 @@
     <div class="perks" id="perksLine"></div>
     <div class="gain-list" id="gainList"></div>
     <div class="specials">
-      <h3>Specialist gyms you've bought</h3>
-      <div id="specialList"></div>
-      <p class="gym-note">Tick the ones you own. A specialist gym counts as usable when it's ticked and your stats meet its requirement. Regular gyms unlock in order, so every gym up to your current one counts as owned.</p>
+      <details class="drop" id="allGyms">
+        <summary>All gyms <span class="count" id="gymCount"></span></summary>
+        <div class="inner" id="gymTiers"></div>
+      </details>
+      <p class="gym-note">Regular gyms unlock in order, so every gym up to your current one counts as owned. Tick the specialist gyms you've bought: one counts as usable when it's ticked and your stats meet its requirement.</p>
     </div>
   </section>
 </main>
@@ -218,9 +234,8 @@
     { id: 28, pre: 24, req: 'Defense 25% above your 2nd highest', ok: (s) => topBy(s, 'defense') },
     { id: 29, pre: 24, req: 'Speed 25% above your 2nd highest', ok: (s) => topBy(s, 'speed') },
     { id: 30, pre: 24, req: 'Dexterity 25% above your 2nd highest', ok: (s) => topBy(s, 'dexterity') },
-    { id: 31, pre: 22, req: 'Max 150 Xanax + Ecstasy taken ever', ok: () => true },
-    { id: 32, pre: 24, req: 'Requirements unknown', ok: () => true },
   ];
+  const MAX_GYM = 30; // The Sports Science Lab (31) and Fight Club (32) are left out
   function topBy(s, stat) {
     const others = Object.keys(AB).filter((k) => k !== stat).map((k) => s[k]);
     return s[stat] >= 1.25 * Math.max.apply(null, others);
@@ -424,7 +439,7 @@
         const hereGain = gain(s.id, S, happy, hereDots, energy, mult, eptOf(state.gymId, gyms));
         // Best gym you can use for this stat: most dots (ties: the one you're in)
         let best = null;
-        Object.keys(gyms).map(Number).forEach((id) => {
+        Object.keys(gyms).map(Number).filter((id) => id <= MAX_GYM).forEach((id) => {
           const d = gyms[id][s.id] || 0;
           if (d > 0 && usable(id, state) && (!best || d > best.dots || (d === best.dots && id === state.gymId))) best = { id: id, dots: d };
         });
@@ -443,23 +458,56 @@
       }).join('');
     }
 
-    // Specialist gym checklist
+    // All gyms, in dropdowns by tier
     const owned = ownedSpecials();
     const ownsStd = (n) => state.gymId > 24 || state.gymId >= n;
-    $('specialList').innerHTML = SPECIALS.map((sp) => {
-      const g = gyms[sp.id] || { name: 'Gym #' + sp.id };
-      const has = owned.indexOf(sp.id) !== -1;
-      let chip;
-      if (sp.id === state.gymId) chip = '<span class="chip ok">Training here</span>';
-      else if (!ownsStd(sp.pre)) chip = '<span class="chip">Needs ' + ((gyms[sp.pre] && gyms[sp.pre].name) || 'Gym #' + sp.pre) + '</span>';
-      else if (!sp.ok(state.statMap)) chip = '<span class="chip bad">Requirement not met</span>';
-      else chip = has ? '<span class="chip ok">Usable</span>' : '<span class="chip met">Requirement met</span>';
-      return '<label class="sp-row"><input type="checkbox" data-gym="' + sp.id + '"' + (has ? ' checked' : '') + '>' +
-        '<span><span class="nm">' + g.name + '</span><br><span class="rq">' + sp.req + '</span></span>' + chip + '</label>';
+    const dotsText = (g) => STATS.map((st) => st.name.slice(0, 3) + ' ' + (g[st.id] ? g[st.id].toFixed(1) : '–')).join(' · ');
+    const tiers = [['Lightweight', 1, 8], ['Middleweight', 9, 16], ['Heavyweight', 17, 24], ['Specialist', 25, MAX_GYM]];
+    let ownedCount = 0;
+    const html = tiers.map(([tier, from, to]) => {
+      let tierOwned = 0;
+      const rows = [];
+      for (let id = from; id <= to; id++) {
+        const g = gyms[id] || { name: 'Gym #' + id };
+        const meta = dotsText(g) + (g.energy ? ' · ' + g.energy + 'E' : '');
+        let chip, box = '<span></span>', req = '';
+        if (id <= 24) {
+          const has = ownsStd(id);
+          if (has) tierOwned++;
+          chip = id === state.gymId ? '<span class="chip ok">Training here</span>'
+            : has ? '<span class="chip met">Owned</span>' : '<span class="chip">Not yet</span>';
+        } else {
+          const sp = SPECIALS.find((x) => x.id === id);
+          const has = owned.indexOf(id) !== -1;
+          if (has) tierOwned++;
+          box = '<input type="checkbox" data-gym="' + id + '"' + (has ? ' checked' : '') + ' aria-label="I own ' + g.name + '">';
+          req = '<br><span class="rq">' + sp.req + '</span>';
+          if (id === state.gymId) chip = '<span class="chip ok">Training here</span>';
+          else if (!ownsStd(sp.pre)) chip = '<span class="chip">Needs ' + ((gyms[sp.pre] && gyms[sp.pre].name) || 'Gym #' + sp.pre) + '</span>';
+          else if (!sp.ok(state.statMap)) chip = '<span class="chip bad">Requirement not met</span>';
+          else chip = has ? '<span class="chip ok">Usable</span>' : '<span class="chip met">Requirement met</span>';
+        }
+        rows.push('<label class="g-row">' + box + '<span><span class="nm">' + g.name + '</span>' + req +
+          '<br><span class="rq">' + meta + '</span></span>' + chip + '</label>');
+      }
+      ownedCount += tierOwned;
+      const isCurrent = state.gymId >= from && state.gymId <= to;
+      return '<details class="drop" data-tier="' + tier + '"' + (openTiers[tier] || (openTiers[tier] === undefined && isCurrent) ? ' open' : '') + '>' +
+        '<summary>' + tier + ' <span class="count">' + tierOwned + ' / ' + (to - from + 1) + (tier === 'Specialist' ? ' bought' : ' owned') + '</span></summary>' +
+        '<div class="inner">' + rows.join('') + '</div></details>';
     }).join('');
+    $('gymTiers').innerHTML = html;
+    $('gymCount').textContent = ownedCount + ' / ' + MAX_GYM;
   }
 
-  $('specialList').addEventListener('change', (e) => {
+  // Remember which tier dropdowns are open, so re-drawing doesn't close them
+  const openTiers = {};
+  $('gymTiers').addEventListener('toggle', (e) => {
+    const t = e.target.getAttribute && e.target.getAttribute('data-tier');
+    if (t) openTiers[t] = e.target.open;
+  }, true);
+
+  $('gymTiers').addEventListener('change', (e) => {
     const id = Number(e.target.getAttribute('data-gym'));
     if (!id) return;
     const owned = ownedSpecials().filter((x) => x !== id);
