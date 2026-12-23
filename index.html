@@ -120,6 +120,8 @@
   .chip.ok { color: #0b1a11; background: var(--accent); border-color: var(--accent); }
   .chip.met { color: #e7c86a; border-color: #6b5a24; }
   .chip.bad { color: var(--error); border-color: #6b2f2b; }
+  .chip.next { color: var(--accent); border-color: var(--accent); }
+  .need { color: var(--accent); font-size: 13px; font-weight: 700; }
 
   footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; text-align: center; padding: 16px; }
   footer a { color: var(--accent); text-decoration: none; }
@@ -188,7 +190,7 @@
         <summary>All gyms <span class="count" id="gymCount"></span></summary>
         <div class="inner" id="gymTiers"></div>
       </details>
-      <p class="gym-note">Regular gyms unlock in order, so every gym up to your current one counts as owned. Tick the specialist gyms you've bought: one counts as usable when it's ticked and your stats meet its requirement.</p>
+      <p class="gym-note">Regular gyms unlock in order, so every gym up to your current one counts as owned. The energy needed for your next gym is the Torn Wiki's estimate of the total to train in your current gym, counted from when you joined it. Tick the specialist gyms you've bought: one counts as usable when it's ticked and your stats meet its requirement.</p>
     </div>
   </section>
 </main>
@@ -236,6 +238,13 @@
     { id: 30, pre: 24, req: 'Dexterity 25% above your 2nd highest', ok: (s) => topBy(s, 'dexterity') },
   ];
   const MAX_GYM = 30; // The Sports Science Lab (31) and Fight Club (32) are left out
+  // Torn Wiki "Gym" page: estimated energy to train in each standard gym before the next one opens,
+  // and each standard gym's cost to unlock. Index = gym id.
+  const NEXT_E = [null, 200, 500, 1000, 2000, 2750, 3000, 3500, 4000, 6000, 7000, 8000, 11000, 12420, 18000,
+    18100, 24140, 31260, 36610, 46640, 56520, 67775, 84535, 106305, null];
+  const COST = [null, 10, 100, 250, 500, 1000, 2500, 5000, 10000, 50000, 100000, 250000, 500000, 1e6, 2e6,
+    3e6, 5e6, 7.5e6, 10e6, 15e6, 20e6, 30e6, 50e6, 75e6, 100e6];
+  const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
   function topBy(s, stat) {
     const others = Object.keys(AB).filter((k) => k !== stat).map((k) => s[k]);
     return s[stat] >= 1.25 * Math.max.apply(null, others);
@@ -402,7 +411,7 @@
     const sp = SPECIALS.find((x) => x.id === id);
     return !!sp && ownedSpecials().indexOf(id) !== -1 && ownsStd(sp.pre) && sp.ok(st.statMap);
   }
-  const fallbackEpt = (id) => (id >= 27 && id <= 30 ? 50 : (id === 25 || id === 26 || id === 31 ? 25 : 10));
+  const fallbackEpt = (id) => (id >= 27 && id <= 30 ? 50 : (id === 25 || id === 26 || id === 31 ? 25 : (id <= 8 ? 5 : 10)));
   const eptOf = (id, gyms) => (gyms[id] && gyms[id].energy) || fallbackEpt(id);
 
   function readInputs() {
@@ -474,8 +483,15 @@
         if (id <= 24) {
           const has = ownsStd(id);
           if (has) tierOwned++;
+          const isNext = state.gymId < 24 && id === state.gymId + 1;
           chip = id === state.gymId ? '<span class="chip ok">Training here</span>'
-            : has ? '<span class="chip met">Owned</span>' : '<span class="chip">Not yet</span>';
+            : has ? '<span class="chip met">Owned</span>'
+            : isNext ? '<span class="chip next">Next</span>' : '<span class="chip">Not yet</span>';
+          if (isNext && NEXT_E[state.gymId]) {
+            const here = (gyms[state.gymId] && gyms[state.gymId].name) || 'your current gym';
+            req = '<br><span class="need">≈ ' + NEXT_E[state.gymId].toLocaleString('en-US') + ' energy needed</span>' +
+              '<span class="rq"> (trained in ' + here + ') · ' + money(COST[id]) + ' to join</span>';
+          }
         } else {
           const sp = SPECIALS.find((x) => x.id === id);
           const has = owned.indexOf(id) !== -1;
