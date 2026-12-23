@@ -225,7 +225,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
     <div class="corr" id="cCorr" hidden></div>
     <div class="paste">
       <h3>Calibrate with a real train</h3>
-      <p class="soft" style="margin-bottom:10px">After you train in Torn, copy the message (“You used 500 energy and 259 happiness training your defense…”) and paste it here. The calculator fills itself in and shows how close the estimate was.</p>
+      <p class="soft" style="margin-bottom:10px">After you train in Torn, copy the message from the gym (“You used 500 energy and 259 happiness training your defense…”) or the entry from your log, and paste it here. The calculator fills itself in and shows how close the estimate was. The gym message is best: it includes your starting happy, and bigger sessions calibrate more accurately.</p>
       <textarea id="cPaste" placeholder="Paste Torn's training message here"></textarea>
       <p class="soft hint" id="cPasteMsg"></p>
     </div>
@@ -834,9 +834,9 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
     const t = $('cPaste').value.replace(/\s+/g, ' ').trim(), msg = $('cPasteMsg');
     if (!t) { msg.textContent = ''; return; }
     const n = (x) => Number(String(x).replace(/,/g, ''));
-    const m = t.match(/used ([\d,]+) energy.*?training your (strength|speed|defen[cs]e|dexterity) [\d,]+ times? in (.+?) increasing it by ([\d,]+(?:\.\d+)?) to ([\d,]+(?:\.\d+)?)/i);
+    const m = t.match(/used ([\d,]+) energy.*?training your (strength|speed|defen[cs]e|dexterity)(?: [\d,]+ times?)? in (.+?),? increasing it by ([\d,]+(?:\.\d+)?) to ([\d,]+(?:\.\d+)?)/i);
     const h = t.match(/starting happ(?:y|iness) was ([\d,]+)/i);
-    if (!m || !h) { msg.textContent = "That doesn't look like Torn's training message. Copy the whole line, including \u201cThe starting happy was\u2026\u201d."; return; }
+    if (!m) { msg.textContent = "That doesn't look like a Torn training message or log entry. Copy the whole line."; return; }
     const stat = m[2].toLowerCase().replace('defence', 'defense');
     const clean = (x) => x.toLowerCase().replace(/[\u2019'`]/g, '').replace(/^the /, '').trim();
     const gyms = calcGymList();
@@ -845,10 +845,12 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
     const by = n(m[4]), to = n(m[5]);
     $('cStat').value = stat; $('cGym').value = gid;
     $('cValue').value = String(Math.round((to - by) * 100) / 100);
-    $('cHappy').value = String(n(h[1])); $('cEnergy').value = String(n(m[1]));
+    if (h) $('cHappy').value = String(n(h[1]));
+    $('cEnergy').value = String(n(m[1]));
     $('cTarget').value = ''; $('cActual').value = String(by);
     if (!state) $('cBonus').value = $('cBonus').value || '';
     msg.textContent = 'Filled in: ' + STATS.find((x) => x.id === stat).name + ' in ' + gyms[gid].name + '.' +
+      (h ? '' : ' Torn\u2019s log doesn\u2019t say your starting happy, so type the happy you had before that train into Happy.') +
       (state ? ' Gym gain bonus uses yours from Torn.' : ' Enter your gym gain bonus % (Torn shows it on the gym page), or connect your key.');
     renderCalc();
   }
