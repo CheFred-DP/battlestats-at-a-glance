@@ -241,7 +241,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
   </div>
   <div class="empty" id="gymsEmpty">Connect your Torn API key on the Setup page to see your own gains and best gyms.</div>
   <div class="panel" id="gainPanel" hidden>
-    <div class="inputs">
+    <div class="inputs" hidden>
       <label>Energy to train
         <input id="inEnergy" type="number" min="0" step="5" inputmode="numeric">
       </label>
@@ -638,7 +638,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
     renderGains();
   });
   ['inEnergy', 'inHappy'].forEach((id) => $(id).addEventListener('input', () => { saveInputs(); renderGains(); }));
-  (function restoreInputs() { const v = readInputs(); if (v.energy) $('inEnergy').value = v.energy; if (v.happy) $('inHappy').value = v.happy; })();
+  (function restoreInputs() { const v = readInputs();  })();
 
   async function load() {
     const key = store.get();
