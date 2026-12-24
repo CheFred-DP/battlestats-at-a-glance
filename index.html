@@ -150,6 +150,7 @@ details.drop details.drop>summary{font-size:18px}
 @media(max-width:820px){.result{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .res{background:var(--field);border-radius:4px;padding:12px 14px}
 .res .k{color:var(--soft);font-size:13px}
+.res .sub{color:var(--soft);font-size:13px;margin-top:2px}
 .res .v{font:700 24px/1.15 "Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums;word-break:break-all}
 .res.main .v{color:var(--lit);font-size:30px}
 .calc-note{color:var(--soft);font-size:14px;margin-top:12px}
@@ -230,6 +231,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
       <label>Stat before training<input id="cValue" type="number" min="0" inputmode="numeric"></label>
       <label>Happy<input id="cHappy" type="number" min="0" max="99999" inputmode="numeric"></label>
       <label>Energy<input id="cEnergy" type="number" min="0" step="5" inputmode="numeric"></label>
+      <label>Happy used<input id="cHappyUsed" type="number" min="0" inputmode="numeric"></label>
       <label>Gym gain bonus %<input id="cBonus" type="number" min="0" step="0.1" inputmode="decimal"></label>
       <label>Target stat (optional)<input id="cTarget" type="number" min="0" inputmode="numeric" placeholder="e.g. 50,000,000"></label>
       <label hidden>Actual gain from Torn<input id="cActual" type="number" min="0" step="any" inputmode="decimal" placeholder="To calibrate estimates"></label>
@@ -764,7 +766,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
 
   /* ---------- Gain calculator ---------- */
   // Trains one at a time like gain(); optionally stops as soon as `target` is reached.
-  function simulate(stat, statNow, happy, dots, energy, mult, ept, target, raw) {
+  function simulate(stat, statNow, happy, dots, energy, mult, ept, target, raw, drop) {
     const [A, B] = AB[stat];
     const c = raw ? 1 : corr;
     const step = ept > 0 ? ept : 10;
@@ -776,10 +778,10 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
       const s = Math.min(S, 50000000);
       const dS = Math.max(0, (s * r4(1 + 0.07 * r4(Math.log(1 + H / 250))) + 8 * Math.pow(H, 1.05)
         + (1 - Math.pow(H / 99999, 2)) * A + B) / 200000 * dots * e * mult * c);
-      S += dS; H = Math.max(0, H - e / 2); left -= e; used += e; trains++;
+      S += dS; H = Math.max(0, H - e * (drop > 0 ? drop : 0.5)); left -= e; used += e; trains++;
       if (dS <= 0) break;
     }
-    return { gain: S - statNow, used: used, trains: trains, happy: H, reached: !!target && S >= target, after: S };
+    return { gain: S - statNow, used: used, trains: trains, happy: H, happyUsed: Math.max(0, happy) - H, reached: !!target && S >= target, after: S };
   }
 
   let calcGyms = null; // gym list used by the calculator (Torn's, or the built-in one)
@@ -827,8 +829,15 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
     const target = $('cTarget').value === '' ? 0 : Number($('cTarget').value);
     const E = num('cEnergy', target ? 1e7 : (state ? state.energyNow : null));
     const bonus = num('cBonus', bonusMine);
+    // Happy used: blank = Torn's usual half the energy; a typed amount sets how fast happy drops
+    const HU = $('cHappyUsed').value === '' ? null : Number($('cHappyUsed').value);
+    const realE = num('cEnergy', target ? null : (state ? state.energyNow : null));
+    const drop = HU != null && realE > 0 ? HU / realE : 0;
+    $('cHappyUsed').placeholder = realE > 0 ? 'About ' + fmt(Math.round(realE / 2)) : 'About half the energy';
     const dots = g[stat] || 0, ept = eptOf(gid, gyms);
-    const box = (k, v, main) => '<div class="res' + (main ? ' main' : '') + '"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>';
+    const box = (k, v, main, sub) => '<div class="res' + (main ? ' main' : '') + '"><div class="k">' + k + '</div><div class="v">' + v + '</div>' +
+      (sub ? '<div class="sub">' + sub + '</div>' : '') + '</div>';
+    const happyBox = (r) => box('Happy used', fmt(Math.round(r.happyUsed)), false, fmt(r.happy) + ' left');
     if (!(S >= 0) || S == null || H == null || !(E > 0)) {
       $('cResult').innerHTML = '';
       renderCorr(null, 0);
@@ -841,15 +850,15 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
       $('cNote').textContent = (g.name || 'This gym') + " can't train " + statName + '.';
       return;
     }
-    const r = simulate(stat, S, H, dots, E, 1 + bonus / 100, ept, target);
-    if (!target) r.rawGain = simulate(stat, S, H, dots, E, 1 + bonus / 100, ept, 0, true).gain;
+    const r = simulate(stat, S, H, dots, E, 1 + bonus / 100, ept, target, false, drop);
+    if (!target) r.rawGain = simulate(stat, S, H, dots, E, 1 + bonus / 100, ept, 0, true, drop).gain;
     renderCorr(target ? null : r, num('cActual', 0));
     if (target) {
       $('cResult').innerHTML =
         box(r.reached ? 'Energy needed' : 'Not reached', r.reached ? fmt(r.used) : '—', true) +
         box('Trains', fmt(r.trains) + ' × ' + ept + 'E') +
         box('Stat after', fmt(r.after)) +
-        box('Happy left', fmt(r.happy));
+        happyBox(r);
       $('cNote').textContent = (r.reached ? 'Energy to go from ' + fmt(S) + ' to ' + fmt(target) + ' ' + statName + ' in ' + g.name : 'Not reachable with that energy') +
         ', starting at ' + fmt(H) + ' happy (happy keeps dropping as you train, as if done in one go).' +
         (H > 0 && r.happy === 0 ? ' Your happy runs out partway, so later trains gain less.' : '');
@@ -858,7 +867,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
         box('Estimated gain', '+' + fmt(r.gain), true) +
         box('Stat after', fmt(r.after)) +
         box('Trains', fmt(r.trains) + ' × ' + ept + 'E') +
-        box('Happy left', fmt(r.happy));
+        happyBox(r);
       $('cNote').textContent = fmt(E) + ' energy of ' + statName + ' in ' + g.name + ' (' + dots.toFixed(1) + ' dots) at ' + fmt(H) +
         ' happy with +' + bonus.toFixed(1) + '% gym gains: about ' + (r.gain / E).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' stats per energy.';
     }
@@ -868,8 +877,12 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
     corr = v;
     try { if (v === 1) localStorage.removeItem(CORR_STORE); else localStorage.setItem(CORR_STORE, String(v)); } catch (e) {}
     $('cActual').value = ''; $('cPaste').value = ''; $('cPasteMsg').textContent = '';
+    // Go back to your live numbers: clear the boxes the training message filled in, then refresh from Torn
+    ['cValue', 'cHappy', 'cEnergy', 'cHappyUsed', 'cTarget'].forEach((id) => { $(id).value = ''; });
+    gymPicked = false;
+    fillCalcGyms();
     renderCalc();
-    if (state) renderGains();
+    if (state) { renderGains(); load(); }
   }
   // Shows the saved correction, and when an actual gain is typed, how far off the formula was.
   function renderCorr(r, actual) {
@@ -892,7 +905,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
 
   // Reads Torn's gym message, e.g. "You used 500 energy and 259 happiness training your defense 50 times in The Edge
   // increasing it by 1,596,539.07 to 170,796,022.66. The starting happy was 3,446."
-  function readPaste() {
+  async function readPaste() {
     const t = $('cPaste').value.replace(/\s+/g, ' ').trim(), msg = $('cPasteMsg');
     const fail = (text) => { msg.textContent = text; if ($('cActual').value) { $('cActual').value = ''; renderCalc(); } };
     if (!t) { fail(''); return; }
@@ -903,6 +916,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
     const st = t.match(/\b(strength|speed|defen[cs]e|dexterity)\b/i);
     const g = t.match(new RegExp('by\\s*\\+?' + NUM + '\\s*(?:points?\\s*)?to\\s*' + NUM, 'i'));
     const h = t.match(/starting happ(?:y|iness)\s*(?:was|of|:)?\s*([\d,]+)/i);
+    const hu = t.match(/([\d,]+)\s*happ(?:y|iness)\b/i);
     // Gym: compare letters and digits only, so "Cha Cha's", "Cha Chas" and "the Edge" all match
     const key = (x) => String(x).toLowerCase().replace(/^the\s+/, '').replace(/[^a-z0-9]/g, '');
     const flat = key(t.replace(/\bthe\s+/gi, ''));
@@ -924,22 +938,31 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
     const stat = st[1].toLowerCase().replace('defence', 'defense');
     const gyms = calcGymList();
     const by = n(g[1]), to = n(g[2]);
+    // No starting happy in the message: work it out from your happy now (fresh from Torn) plus the happy used
+    let startHappy = h ? n(h[1]) : null;
+    if (startHappy == null && hu && state) {
+      msg.textContent = 'Checking your happy with Torn\u2026';
+      await load();
+      if (state && state.happyNow != null) startHappy = state.happyNow + n(hu[1]);
+    }
     if (!(by > 0) || !(to > by)) { fail('The gain or new stat in that message doesn\u2019t look right. Copy the whole training message from the gym.'); return; }
     if (!$('cGym').querySelector('option[value="' + gid + '"]')) { fail('Found the gym, but it isn\u2019t in the calculator\u2019s list. Refresh from Torn and try again.'); return; }
     setStat(stat); $('cGym').value = gid; gymPicked = true;
     $('cValue').value = String(Math.round((to - by) * 100) / 100);
-    if (h) $('cHappy').value = String(n(h[1]));
+    if (startHappy != null) $('cHappy').value = String(startHappy);
     $('cEnergy').value = String(n(e[1]));
+    $('cHappyUsed').value = hu ? String(n(hu[1])) : '';
     $('cTarget').value = ''; $('cActual').value = String(by);
     msg.textContent = 'Filled in: ' + STATS.find((x) => x.id === stat).name + ' in ' + ((gyms[gid] || {}).name || 'gym ' + gid) + '.' +
-      (h ? '' : ' The message doesn\u2019t say your starting happy, so type the happy you had before training into Happy.') +
+      (h ? '' : startHappy != null ? ' Starting happy worked out from your happy now plus the happy used. If your happy changed since training, fix it in Happy.' :
+        ' The message doesn\u2019t say your starting happy, so type the happy you had before training into Happy.') +
       (state ? '' : ' Enter your gym gain bonus % (Torn shows it on the gym page), or connect your key.');
     renderCalc();
   }
   $('cPaste').addEventListener('input', readPaste);
 
   $('cGym').addEventListener('change', () => { gymPicked = true; });
-  ['cGym', 'cValue', 'cHappy', 'cEnergy', 'cBonus', 'cTarget', 'cActual'].forEach((id) =>
+  ['cGym', 'cValue', 'cHappy', 'cEnergy', 'cHappyUsed', 'cBonus', 'cTarget', 'cActual'].forEach((id) =>
     $(id).addEventListener('input', renderCalc));
 
   // Pages: #stats, #gyms, #setup
