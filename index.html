@@ -783,13 +783,14 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
   }
 
   let calcGyms = null; // gym list used by the calculator (Torn's, or the built-in one)
+  // Torn's gym list, with the built-in list filling in any gym Torn leaves out
   function calcGymList() {
-    if (state && state.gymList) return state.gymList.gyms;
     if (!calcGyms) {
       calcGyms = {};
       GYMS_FALLBACK.forEach((g) => { calcGyms[g[0]] = { name: g[1], energy: null, strength: g[2], speed: g[3], defense: g[4], dexterity: g[5] }; });
     }
-    return calcGyms;
+    if (!(state && state.gymList)) return calcGyms;
+    return Object.assign({}, calcGyms, state.gymList.gyms);
   }
   function fillCalcGyms() {
     const gyms = calcGymList(), sel = $('cGym'), keep = sel.value;
@@ -893,26 +894,46 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
   // increasing it by 1,596,539.07 to 170,796,022.66. The starting happy was 3,446."
   function readPaste() {
     const t = $('cPaste').value.replace(/\s+/g, ' ').trim(), msg = $('cPasteMsg');
-    if (!t) { msg.textContent = ''; return; }
+    const fail = (text) => { msg.textContent = text; if ($('cActual').value) { $('cActual').value = ''; renderCalc(); } };
+    if (!t) { fail(''); return; }
     const n = (x) => Number(String(x).replace(/,/g, ''));
-    const m = t.match(/used ([\d,]+) energy.*?training your (strength|speed|defen[cs]e|dexterity)(?: [\d,]+ times?)? in (.+?),? increasing it by ([\d,]+(?:\.\d+)?) to ([\d,]+(?:\.\d+)?)/i);
-    const h = t.match(/starting happ(?:y|iness) was ([\d,]+)/i);
-    if (!m) { msg.textContent = "That doesn't look like a Torn training message or log entry. Copy the whole line."; return; }
-    const stat = m[2].toLowerCase().replace('defence', 'defense');
-    const clean = (x) => x.toLowerCase().replace(/[\u2019'`]/g, '').replace(/^the /, '').trim();
+    const NUM = '([\\d,]+(?:\\.\\d+)?)';
+    // Each part is found on its own, so small wording changes in Torn's message don't break it
+    const e = t.match(/([\d,]+)\s*energy/i);
+    const st = t.match(/\b(strength|speed|defen[cs]e|dexterity)\b/i);
+    const g = t.match(new RegExp('by\\s*\\+?' + NUM + '\\s*(?:points?\\s*)?to\\s*' + NUM, 'i'));
+    const h = t.match(/starting happ(?:y|iness)\s*(?:was|of|:)?\s*([\d,]+)/i);
+    // Gym: compare letters and digits only, so "Cha Cha's", "Cha Chas" and "the Edge" all match
+    const key = (x) => String(x).toLowerCase().replace(/^the\s+/, '').replace(/[^a-z0-9]/g, '');
+    const flat = key(t.replace(/\bthe\s+/gi, ''));
+    const lists = [calcGymList(), Object.fromEntries(GYMS_FALLBACK.map((r) => [r[0], { name: r[1] }]))];
+    let gid = null, best = 0;
+    lists.forEach((list) => Object.keys(list).forEach((id) => {
+      const k = key(list[id].name);
+      if (Number(id) <= MAX_GYM && k.length > best && flat.includes(k)) { gid = id; best = k.length; }
+    }));
+    const missing = [];
+    if (!e) missing.push('the energy used');
+    if (!st) missing.push('which stat');
+    if (!gid) missing.push('the gym');
+    if (!g) missing.push('\u201cincreasing it by \u2026 to \u2026\u201d');
+    if (missing.length) {
+      fail('Couldn\u2019t find ' + missing.join(', ') + ' in that message. Copy the whole training message from the gym. If it still won\u2019t read, send the message to CheFred.');
+      return;
+    }
+    const stat = st[1].toLowerCase().replace('defence', 'defense');
     const gyms = calcGymList();
-    const gid = Object.keys(gyms).find((id) => clean(gyms[id].name) === clean(m[3]));
-    if (!gid || Number(gid) > MAX_GYM) { msg.textContent = 'Could not find the gym \u201c' + m[3] + '\u201d in the list.'; return; }
-    const by = n(m[4]), to = n(m[5]);
+    const by = n(g[1]), to = n(g[2]);
+    if (!(by > 0) || !(to > by)) { fail('The gain or new stat in that message doesn\u2019t look right. Copy the whole training message from the gym.'); return; }
+    if (!$('cGym').querySelector('option[value="' + gid + '"]')) { fail('Found the gym, but it isn\u2019t in the calculator\u2019s list. Refresh from Torn and try again.'); return; }
     setStat(stat); $('cGym').value = gid; gymPicked = true;
     $('cValue').value = String(Math.round((to - by) * 100) / 100);
     if (h) $('cHappy').value = String(n(h[1]));
-    $('cEnergy').value = String(n(m[1]));
+    $('cEnergy').value = String(n(e[1]));
     $('cTarget').value = ''; $('cActual').value = String(by);
-    if (!state) $('cBonus').value = $('cBonus').value || '';
-    msg.textContent = 'Filled in: ' + STATS.find((x) => x.id === stat).name + ' in ' + gyms[gid].name + '.' +
-      (h ? '' : ' Torn\u2019s log doesn\u2019t say your starting happy, so type the happy you had before that train into Happy.') +
-      (state ? ' Gym gain bonus uses yours from Torn.' : ' Enter your gym gain bonus % (Torn shows it on the gym page), or connect your key.');
+    msg.textContent = 'Filled in: ' + STATS.find((x) => x.id === stat).name + ' in ' + ((gyms[gid] || {}).name || 'gym ' + gid) + '.' +
+      (h ? '' : ' The message doesn\u2019t say your starting happy, so type the happy you had before training into Happy.') +
+      (state ? '' : ' Enter your gym gain bonus % (Torn shows it on the gym page), or connect your key.');
     renderCalc();
   }
   $('cPaste').addEventListener('input', readPaste);
