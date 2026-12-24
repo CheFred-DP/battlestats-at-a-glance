@@ -241,8 +241,8 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
     <div class="corr" id="cCorr" hidden></div>
     <div class="paste">
       <h3>Calibrate with a real train</h3>
-      <p class="soft" style="margin-bottom:10px">After your training session, copy the training message from the gym (“You used xxx energy and xxx happiness training your defense…”). The calculator fills itself in and shows how close the estimate was.</p>
-      <textarea id="cPaste" placeholder="Paste Torn's training message here"></textarea>
+      <p class="soft" style="margin-bottom:10px">After your training session, copy the training entry from your Torn log (“You used xxx energy and xxx happiness training your defense…”) and paste it here. The calculator fills itself in and shows how close the estimate was.</p>
+      <textarea id="cPaste" placeholder="Paste your training log entry here"></textarea>
       <p class="soft hint" id="cPasteMsg"></p>
     </div>
   </div>
@@ -294,7 +294,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
   <ul>
     <li><b>Calculator:</b> tick a stat and pick a gym. It starts on your current gym. Blank boxes use your numbers from Torn, or type your own to try a different happy, energy or gym.</li>
     <li><b>Target stat:</b> enter a goal and the calculator shows the energy needed to reach it from where you are.</li>
-    <li><b>Calibrate with a real train:</b> after a training session, copy the training message from the gym (“You used xxx energy and xxx happiness training your defense…”) and paste it into the box. Click <b>Use as correction</b>, and every estimate on the page includes it. Bigger sessions give a better correction. Click <b>Reset</b> to remove it.</li>
+    <li><b>Calibrate with a real train:</b> after a training session, copy the training entry from your Torn log (“You used xxx energy and xxx happiness training your defense…”) and paste it into the box. Paste it soon after training, so your happy hasn't changed yet. Click <b>Use as correction</b>, and every estimate on the page includes it. Bigger sessions give a better correction. Click <b>Reset</b> to remove it.</li>
     <li><b>Stat cards:</b> your estimated gain for each stat with your current energy and happy, plus the best gym you can use for it.</li>
     <li><b>All gyms:</b> every lightweight, middleweight, heavyweight and specialist gym with its dots and energy. Regular gyms unlock in order, so every gym up to your current one counts as owned. Tick the specialist gyms you've bought.</li>
   </ul>
@@ -877,7 +877,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
     corr = v;
     try { if (v === 1) localStorage.removeItem(CORR_STORE); else localStorage.setItem(CORR_STORE, String(v)); } catch (e) {}
     $('cActual').value = ''; $('cPaste').value = ''; $('cPasteMsg').textContent = '';
-    // Go back to your live numbers: clear the boxes the training message filled in, then refresh from Torn
+    // Go back to your live numbers: clear the boxes the log entry filled in, then refresh from Torn
     ['cValue', 'cHappy', 'cEnergy', 'cHappyUsed', 'cTarget'].forEach((id) => { $(id).value = ''; });
     gymPicked = false;
     fillCalcGyms();
@@ -932,7 +932,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
     if (!gid) missing.push('the gym');
     if (!g) missing.push('\u201cincreasing it by \u2026 to \u2026\u201d');
     if (missing.length) {
-      fail('Couldn\u2019t find ' + missing.join(', ') + ' in that message. Copy the whole training message from the gym. If it still won\u2019t read, send the message to CheFred.');
+      fail('Couldn\u2019t find ' + missing.join(', ') + ' in that message. Copy the whole training entry from your Torn log. If it still won\u2019t read, send the entry to CheFred.');
       return;
     }
     const stat = st[1].toLowerCase().replace('defence', 'defense');
@@ -945,7 +945,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;
       await load();
       if (state && state.happyNow != null) startHappy = state.happyNow + n(hu[1]);
     }
-    if (!(by > 0) || !(to > by)) { fail('The gain or new stat in that message doesn\u2019t look right. Copy the whole training message from the gym.'); return; }
+    if (!(by > 0) || !(to > by)) { fail('The gain or new stat in that message doesn\u2019t look right. Copy the whole training entry from your Torn log.'); return; }
     if (!$('cGym').querySelector('option[value="' + gid + '"]')) { fail('Found the gym, but it isn\u2019t in the calculator\u2019s list. Refresh from Torn and try again.'); return; }
     setStat(stat); $('cGym').value = gid; gymPicked = true;
     $('cValue').value = String(Math.round((to - by) * 100) / 100);
